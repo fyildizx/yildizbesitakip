@@ -1,5 +1,5 @@
 // ═══════════════════════════════════════════════════════════════════════════
-// YILDIZ ÇİFTLİK YÖNETİM SİSTEMİ — v13
+// YILDIZ ÇİFTLİK YÖNETİM SİSTEMİ — v14 pilot
 // Hayvan Başı Dinamik Rasyon · Tahmini Kümülatif Yem Gideri · Tartım & FCR
 // İlaç Arınma Kilidi · Cari Takip · Offline SVG Grafikler · WhatsApp & PDF
 // ═══════════════════════════════════════════════════════════════════════════
@@ -26,6 +26,7 @@ function promiseTimeout(promise, ms = 4000) {
 
 function yerelVerileriTemizle() {
     clearTimeout(bulutZamanlayici);
+    v131Conflict=null;
     Object.keys(localStorage).forEach(k => {
         if (IZINLI_KEY_PREFIXLER.some(prefix => k.startsWith(prefix)) || k === 'sonKullanilanModul' || k === 'sonKullaniciUid' || k.startsWith('v13_base_')) {
             localStorage.removeItem(k);
@@ -90,6 +91,7 @@ async function cikisYap() {
         if (mevcutKullanici?.uid !== 'test_kullanici_123') {
             await promiseTimeout(verileriBulutaYedekle(), 12000);
         }
+        if(mevcutKullanici) await offlineDelete(mevcutKullanici.uid);
         await auth.signOut();
         uygulamaYuklendiMi = false;
         yerelVerileriTemizle();
@@ -144,13 +146,8 @@ auth.onAuthStateChanged((user) => {
         mevcutKullanici = user;
         document.getElementById('auth-ekrani').style.display = 'none';
         document.getElementById('ana-uygulama').style.display = 'block';
-        if (!sessionStorage.getItem('bulutVerisiYuklendi')) {
-            syncDurumGuncelle('syncing', 'Buluttan yükleniyor...');
-            verileriBuluttanCek(user.uid);
-        } else {
-            syncDurumGuncelle(navigator.onLine ? '' : 'local', navigator.onLine ? 'Yerel veri · eşitleme kontrol ediliyor' : 'Çevrimdışı Mod (Yerel)');
-            if (!uygulamaYuklendiMi) { uygulamaYuklendiMi = true; uygulamaBaslat(); }
-        }
+        syncDurumGuncelle('syncing', 'Buluttan yükleniyor...');
+        verileriBuluttanCek(user.uid);
     } else {
         uygulamaYuklendiMi = false;
         mevcutKullanici = null;
@@ -162,7 +159,7 @@ auth.onAuthStateChanged((user) => {
 window.addEventListener('online', () => {
     if (mevcutKullanici && mevcutKullanici.uid !== "test_kullanici_123" && uygulamaYuklendiMi) {
         syncDurumGuncelle('syncing', 'Bağlantı geldi, eşitleniyor...');
-        bulutaYedekleZamanla();
+        verileriBulutaYedekle().catch(()=>{});
     }
 });
 
@@ -174,6 +171,7 @@ window.addEventListener('offline', () => {
 
 // ─── TEMİZ ÇOKLU İŞLETME FİREBASE YEDEKLEME ─────────────────────────────────
 function bulutaYedekleZamanla() {
+    if(mevcutKullanici && uygulamaYuklendiMi) offlineSnapshot(mevcutKullanici.uid,v13Local(),localStorage.getItem(v13BaseKey(mevcutKullanici.uid))).catch(e=>console.warn("Yerel yedek başarısız",e));
     if (!uygulamaYuklendiMi) return;
     if (!mevcutKullanici || mevcutKullanici.uid === "test_kullanici_123") return;
     if (!navigator.onLine) {
@@ -203,67 +201,120 @@ function v13Flat(root) {
     return Object.fromEntries(Object.entries(out).filter(([k,v]) => typeof v === 'string' && (k.startsWith('isletme_') || k === 'isletmeListesi' || k === 'favoriIsletmeId')));
 }
 function v13Equal(a,b) { return JSON.stringify(Object.entries(a).sort()) === JSON.stringify(Object.entries(b).sort()); }
+// V13.2: sunucu karşılaştırması, güvenli yeniden deneme ve elle kurtarma.
+let v131Conflict = null;
+function v131Download(data, name) {
+    const a=document.createElement('a');
+    const url=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));
+    a.href=url; a.download=name; a.click(); setTimeout(()=>URL.revokeObjectURL(url),1000);
+}
+function v131ConflictShow(uid, remote) {
+    v131Conflict={uid,remote};
+    syncDurumGuncelle('error','Çakışma — kurtarma için dokunun');
+}
+function v131Recover() {
+    if (!v131Conflict || v131Conflict.uid!==mevcutKullanici?.uid) return alert('Çakışma kaydı yok.');
+    v131Download({yerel:v13Local(),bulut:v131Conflict.remote},'yildiz-cakisma-'+Date.now()+'.json');
+    alert('İki veri kopyası indirildi. Kayıtları karşılaştırmadan hiçbirini silmeyin. Otomatik üzerine yazma yapılmadı.');
+}
+function v131Apply(remote) {
+    for (const k of Object.keys(v13Local())) localStorage.removeItem(k);
+    for (const [k,v] of Object.entries(remote)) localStorage.setItem(k,v);
+}
+function v131Start() {
+    if (uygulamaYuklendiMi) return;
+    isletmeler=guvenliJsonParse(localStorage.getItem('isletmeListesi'),[]);
+    if (!Array.isArray(isletmeler)||!isletmeler.length) isletmeler=[{id:'1',ad:'Ana Çiftliğim',tur:'karma'}];
+    aktifIsletme=isletmeler.find(i=>String(i.id)===localStorage.getItem('aktifIsletmeId'))||isletmeler[0];
+    aktifIsletmeId=String(aktifIsletme.id); APP_PREFIX='isletme_'+aktifIsletmeId+'_';
+    localStorage.setItem('aktifIsletmeId',aktifIsletmeId);
+    uygulamaYuklendiMi=true; uygulamaBaslat();
+}
+function v131Plan(base,local,remote) {
+    if (v13Equal(local,remote)) return 'same';
+    if (!base) return !Object.keys(remote).length?'push':!Object.keys(local).some(k=>k.startsWith('isletme_'))?'pull':'conflict';
+    if (v13Equal(local,base)) return 'pull';
+    if (v13Equal(remote,base)) return 'push';
+    return 'conflict';
+}
+// Merge independent businesses only; related stock, animal and financial fields remain atomic.
+function v132Merge(base, local, remote) {
+    if (!base) return null;
+    const group=k=>k.match(/^isletme_([^_]+)_/)?.[1] ? 'farm:'+k.match(/^isletme_([^_]+)_/)[1] : 'meta';
+    const keys=[...new Set([...Object.keys(base),...Object.keys(local),...Object.keys(remote)])];
+    const out={};
+    for(const g of new Set(keys.map(group))) {
+        const pick=o=>Object.fromEntries(keys.filter(k=>group(k)===g && Object.hasOwn(o,k)).map(k=>[k,o[k]]));
+        const b=pick(base),l=pick(local),r=pick(remote);
+        if(v13Equal(l,r)||v13Equal(r,b)) Object.assign(out,l);
+        else if(v13Equal(l,b)) Object.assign(out,r);
+        else return null;
+    }
+    return out;
+}
 function verileriBulutaYedekle() {
-    if (!mevcutKullanici || mevcutKullanici.uid === 'test_kullanici_123') return Promise.resolve();
-    const uid = mevcutKullanici.uid;
-    const task = async () => {
-        if (!navigator.onLine) throw Error('offline');
-        const base = guvenliJsonParse(localStorage.getItem(v13BaseKey(uid)), null);
-        if (!base) throw Error('Önce bulut okunmalı');
-        const local = v13Local();
-        if (v13Equal(base,local)) { syncDurumGuncelle('', 'Yerel değişiklik yok'); return; }
-        const ref = database.ref('users/'+uid);
-        await ref.once('value');
-        const result = await ref.transaction(root => {
-            if (!v13Equal(v13Flat(root),base)) return;
-            root = root || {};
-            const groups = {};
-            const ids = guvenliJsonParse(local.isletmeListesi, []);
-            for (const item of ids) groups[item.id] = {};
-            for (const [k,v] of Object.entries(local)) if (k.startsWith('isletme_')) {
-                const id = Object.keys(groups).find(id=>k.startsWith('isletme_'+id+'_'));
-                if (id) groups[id][k]=v;
+    if (!mevcutKullanici || mevcutKullanici.uid==='test_kullanici_123') return Promise.resolve();
+    const uid=mevcutKullanici.uid;
+    const task=async()=>{
+        if (mevcutKullanici?.uid!==uid || !navigator.onLine) throw Error('offline/account');
+        const ref=database.ref('users/'+uid);
+        const root=(await promiseTimeout(ref.once('value'),8000)).val();
+        if (mevcutKullanici?.uid!==uid) throw Error('account changed');
+        const remote=v13Flat(root), local=v13Local(), base=guvenliJsonParse(localStorage.getItem(v13BaseKey(uid)),null);
+        let plan=v131Plan(base,local,remote);
+        let target=local;
+        if(plan==='conflict') {const merged=v132Merge(base,local,remote); if(merged){target=merged;plan='merge';}}
+        if (plan==='conflict') {v131ConflictShow(uid,remote); throw Error('conflict');}
+        if (plan==='pull'||plan==='same') {
+            if(plan==='pull') {v131Apply(remote);}
+            localStorage.setItem(v13BaseKey(uid),JSON.stringify(remote));
+            v131Conflict=null;
+            if(plan==='pull'&&uygulamaYuklendiMi) {location.reload(); return;}
+        } else {
+            const result=await ref.transaction(current=>{
+                if(!v13Equal(v13Flat(current),remote)) return;
+                const next={...(current||{}),isletmeler:{},meta:{}};
+                for(const [k,v] of Object.entries(target)) {
+                    const m=k.match(/^isletme_([^_]+)_(.+)$/);
+                    if(m) (next.isletmeler[m[1]] ||= {})[k]=v;
+                    else next.meta[k]=v;
+                }
+                for(const k of Object.keys(next)) if(/^\d+$/.test(k)) delete next[k];
+                return next;
+            },undefined,false);
+            if(!result.committed) {v131ConflictShow(uid,v13Flat(result.snapshot.val())); throw Error('conflict');}
+            if(mevcutKullanici?.uid!==uid) throw Error('account changed');
+            localStorage.setItem(v13BaseKey(uid),JSON.stringify(v13Flat(result.snapshot.val())));
+            v131Conflict=null;
+            if(plan==='merge') {
+                if(!v13Equal(v13Local(),local)) {v131ConflictShow(uid,target); throw Error('local changed during merge');}
+                v131Apply(target);
+                if(uygulamaYuklendiMi) {location.reload();return;}
             }
-            for (const id of Object.keys(root)) if (/^\d+$/.test(id) && root[id] && typeof root[id] === 'object') delete root[id];
-            root.isletmeler=groups;
-            root.meta={isletmeListesi:local.isletmeListesi || '[]',favoriIsletmeId:local.favoriIsletmeId || ''};
-            root._sonIsletme=localStorage.getItem('aktifIsletmeId') || '1';
-            return root;
-        }, undefined, false);
-        if (!result.committed) throw Error('Çakışma: başka cihazda değişiklik var');
-        localStorage.setItem(v13BaseKey(uid),JSON.stringify(v13Flat(result.snapshot.val())));
+        }
+        offlineSnapshot(uid,v13Local(),localStorage.getItem(v13BaseKey(uid))).catch(console.warn);
         syncDurumGuncelle('', 'Bulutla Eşitlendi · '+saatStr());
     };
-    const run = v13Sync.catch(()=>{}).then(task);
-    v13Sync = run;
-    run.catch(e=>{ console.error(e); syncDurumGuncelle('error','Eşitleme durdu — yerel veriyi yedekleyin'); });
+    const run=v13Sync.catch(()=>{}).then(task); v13Sync=run;
+    run.catch(e=>{console.error(e); if(!v131Conflict) syncDurumGuncelle('error','Eşitleme bekliyor — yeniden denenecek');});
     return run;
 }
 async function verileriBuluttanCek(uid) {
-    try {
-        const root = (await promiseTimeout(database.ref('users/'+uid).once('value'),8000)).val();
-        const remote = v13Flat(root);
-        const local = v13Local();
-        const base = guvenliJsonParse(localStorage.getItem(v13BaseKey(uid)),null);
-        if ((base && !v13Equal(local,base)) || (!base && Object.keys(local).some(k=>k.startsWith('isletme_')) && Object.keys(remote).length && !v13Equal(local,remote))) {
-            if (!base) { syncDurumGuncelle('error','V12 yerel/bulut farkı — yedek alın'); alert('V12 yerel ve bulut verileri farklı. Otomatik üzerine yazma kapalı. JSON yedeği alın ve kayıtları karşılaştırın.'); }
-            else if (!v13Equal(base,remote)) syncDurumGuncelle('error','Çakışma — yerel veri korundu');
-        } else {
-            if (Object.keys(remote).length) {
-                for (const k of Object.keys(local)) localStorage.removeItem(k);
-                for (const [k,v] of Object.entries(remote)) localStorage.setItem(k,v);
-            }
-            localStorage.setItem(v13BaseKey(uid),JSON.stringify(remote));
+    if(!Object.keys(v13Local()).some(k=>k.startsWith('isletme_'))) {
+        try {const saved=await offlineRead(uid);if(saved && mevcutKullanici?.uid===uid && !Object.keys(v13Local()).some(k=>k.startsWith('isletme_'))) {v131Apply(saved.data);if(saved.base) localStorage.setItem(v13BaseKey(uid),saved.base);}}catch(e){console.warn(e);}
+    }
+    try {await verileriBulutaYedekle();} catch(e) {console.warn(e);}
+    if(mevcutKullanici?.uid===uid) {
+        if (!localStorage.getItem(v13BaseKey(uid)) && !Object.keys(v13Local()).some(k=>k.startsWith('isletme_')) && !v131Conflict) {
+            syncDurumGuncelle('error','İlk bulut okuması bekleniyor');
+            setTimeout(()=>{if(mevcutKullanici?.uid===uid&&!uygulamaYuklendiMi) verileriBuluttanCek(uid);},15000);
+            return;
         }
-        if (!base && !Object.keys(remote).length) localStorage.setItem(v13BaseKey(uid),'{}');
-        sessionStorage.setItem('bulutVerisiYuklendi','1');
-        location.reload();
-    } catch(e) {
-        syncDurumGuncelle('local','Yerel veri — bulut okunamadı');
-        sessionStorage.setItem('bulutVerisiYuklendi','1');
-        if (!uygulamaYuklendiMi) { uygulamaYuklendiMi=true; uygulamaBaslat(); }
+        v131Start();
     }
 }
+setInterval(()=>{if(uygulamaYuklendiMi&&navigator.onLine&&mevcutKullanici) verileriBulutaYedekle().catch(()=>{});},60000);
+window.addEventListener('focus',()=>{if(uygulamaYuklendiMi&&navigator.onLine&&mevcutKullanici) verileriBulutaYedekle().catch(()=>{});});
 
 function escapeHTML(str) {
     if (str === null || str === undefined) return '';
@@ -863,7 +914,7 @@ function yedekAl() {
     a.click();
 }
 
-const JSON_DIZI_ANAHTAR_SONEKLERI = ['dinamikYemler', 'rasyonSablonlari', 'saglik', 'inekler', 'tohumlama', 'giderler', 'cariler', 'sutSatis', 'kesimler', 'zayiatlar'];
+const JSON_DIZI_ANAHTAR_SONEKLERI = ['dinamikYemler', 'rasyonSablonlari', 'saglik', 'inekler', 'tohumlama', 'giderler', 'cariler', 'sutSatis', 'kesimler', 'zayiatlar', 'yemMaliyetGecmisi'];
 
 function yedekVerisiniDogrula(veri, esnekMod = false) {
     if (!veri || typeof veri !== 'object' || Array.isArray(veri)) {
@@ -983,7 +1034,7 @@ function sekmeDegistir(sekmeId, btnElement) {
     document.querySelectorAll('#besiModulu .sekme-btn').forEach(el => el.classList.remove('aktif'));
     document.getElementById(sekmeId).classList.add('aktif-sekme');
     btnElement.classList.add('aktif');
-    if (sekmeId === 'stokSekmesi') stokGoster();
+    if (sekmeId === 'stokSekmesi') {stokGoster(); v132FeedRender();}
     if (sekmeId === 'grafikSekmesi') grafikleriCiz();
 }
 
@@ -1175,11 +1226,13 @@ function gunlukOtomatikGuncelle() {
         if (bugunTarih > sonTarih) {
             let gunFarki = Math.floor((bugunTarih - sonTarih) / (1000 * 60 * 60 * 24));
 
+            const gercekMod=localStorage.getItem(APP_PREFIX+'gercekYemModu')==='1';
+            const maliyetGecmisi=guvenliJsonParse(localStorage.getItem(APP_PREFIX+'yemMaliyetGecmisi'),[]);
             // 1) Dinamik stoklardan düş
             yemListesi.forEach(y => {
                 let gunlukTuketim = parseFloat(localStorage.getItem(APP_PREFIX + 'tuketim_' + y.id)) || 0;
                 let mevcutStok = parseFloat(localStorage.getItem(APP_PREFIX + 'stok_' + y.id)) || 0;
-                if (mevcutStok > 0 && gunlukTuketim > 0) {
+                if (!gercekMod && mevcutStok > 0 && gunlukTuketim > 0) {
                     let yeniStok = Math.max(0, mevcutStok - (gunlukTuketim * gunFarki));
                     localStorage.setItem(APP_PREFIX + 'stok_' + y.id, yeniStok.toFixed(1));
                     let el = document.getElementById('stok_' + y.id);
@@ -1203,18 +1256,22 @@ function gunlukOtomatikGuncelle() {
 
                 // O günün gerçek hayvan başı günlük yem maliyetini kümülatif ekle
                 let gunlukHbMaliyet = 0;
+                const yemDetay=[];
                 yemListesi.forEach(y => {
                     let hbKg = parseFloat(document.getElementById('p' + i + '_hb_' + y.id)?.value) || 0;
                     gunlukHbMaliyet += (hbKg * y.fiyat);
+                    if(hbKg>0) yemDetay.push({id:y.id,ad:y.ad,kgBas:hbKg,fiyat:y.fiyat,km:y.km});
                 });
                 let birikmisEl = document.getElementById('p' + i + '_birikmisYem');
-                if (birikmisEl && gunlukHbMaliyet > 0) {
+                if (!gercekMod && birikmisEl && gunlukHbMaliyet > 0) {
+                    maliyetGecmisi.push({baslangic:sonTarih,bitis:bugunTarih,gun:gunFarki,patok:i,adet:Number(document.getElementById('p'+i+'_sayi').value)||0,gunlukHbMaliyet,yemler:yemDetay,tahmini:true});
                     let mevcutBirikmis = parseFloat(birikmisEl.value) || 0;
                     let yeniBirikmis = mevcutBirikmis + (gunlukHbMaliyet * gunFarki);
                     birikmisEl.value = yeniBirikmis.toFixed(2);
                     localStorage.setItem(APP_PREFIX + 'p' + i + '_birikmisYem', yeniBirikmis.toFixed(2));
                 }
             }
+            localStorage.setItem(APP_PREFIX+'yemMaliyetGecmisi',JSON.stringify(maliyetGecmisi));
         }
     }
     localStorage.setItem(APP_PREFIX + 'sonGunlukIslemTarih', bugunTarih);
@@ -1531,16 +1588,11 @@ function tartimListele(pId) {
         }
     }
 
-    // Günlük hayvan başı kuru madde tüketimi (FCR için)
-    let toplamKM = 0;
-    let toplamHamYem = 0;
-    yemListesi.forEach(y => {
-        let hbKg = parseFloat(document.getElementById('p' + pId + '_hb_' + y.id)?.value) || 0;
-        toplamHamYem += hbKg;
-        toplamKM += hbKg * ((y.km || 88) / 100);
-    });
-
-    let fcrKM = (gercekGCAA > 0 && toplamKM > 0) ? (toplamKM / gercekGCAA) : 0;
+    const rows=guvenliJsonParse(localStorage.getItem(APP_PREFIX+'gercekYemDefteri'),[]);
+    const closed=guvenliJsonParse(localStorage.getItem(APP_PREFIX+'fcrKapali_p'+pId),[]);
+    const changes=guvenliJsonParse(localStorage.getItem(APP_PREFIX+'fcrHareket_p'+pId),[]);
+    const count=Number(document.getElementById('p'+pId+'_sayi')?.value);
+    const fcrKM=kayitlar.length>=2 ? BesiCore.fcr(rows,kayitlar.at(-2),kayitlar.at(-1),pId,count,changes,closed):null;
     let fcrYorum = "";
     if (fcrKM > 0) {
         if (fcrKM <= 6.5) fcrYorum = '<span style="color:var(--brand); font-weight:700;">Mükemmel</span>';
@@ -1555,15 +1607,15 @@ function tartimListele(pId) {
                 <div class="metric-box-val" style="color:var(--brand);">${gercekGCAA > 0 ? gercekGCAA.toFixed(2) + ' kg/gün' : '—'}</div>
             </div>
             <div class="metric-box">
-                <div class="metric-box-label">Tahmini FCR (KM Bazlı)</div>
+                <div class="metric-box-label">Kayıt bazlı FCR (KM)</div>
                 <div class="metric-box-val" style="color:var(--purple);">${fcrKM > 0 ? fcrKM.toFixed(2) : '—'}</div>
             </div>
             <div class="metric-box">
                 <div class="metric-box-label">Verim Durumu</div>
-                <div class="metric-box-val" style="font-size:13px;">${fcrYorum || '—'}</div>
+                <div class="metric-box-val" style="font-size:13px;">${fcrYorum || 'Eksik dönem kaydı'}</div>
             </div>
         </div>
-        ${aciklama ? `<div style="font-size:11px; color:var(--text-muted); margin-bottom:6px;">${aciklama} · 1 kg canlı ağırlık artışı için <strong>${fcrKM > 0 ? fcrKM.toFixed(2) : '—'} kg</strong> kuru madde tüketimi tahmin ediliyor.</div>` : ''}
+        ${aciklama && fcrKM>0 ? `<div style="font-size:11px; color:var(--text-muted); margin-bottom:6px;">${aciklama} · 1 kg canlı ağırlık artışı için <strong>${fcrKM > 0 ? fcrKM.toFixed(2) : '—'} kg</strong> kuru madde tüketimi kaydedildi.</div>` : ''}
     `;
 
     let tablo = document.createElement('table');
@@ -2716,7 +2768,11 @@ function kesimModalKaydet() {
                 alert("Kesilecek hayvan sayısı patoktaki mevcut hayvan sayısından (" + mevcutSayi + ") fazla olamaz!");
                 return;
             }
-            kayitlar.push({ id: Date.now(), isim, tarih, sayi, canli, karkas, fiyat, maliyet, toplamKarkas, ciro, kar });
+            const key=APP_PREFIX+'kupeler_p'+pId,tags=guvenliJsonParse(localStorage.getItem(key),[]);
+            let removed=tags.slice();
+            if(sayi!==mevcutSayi&&tags.length){const answer=prompt('Kesilen kayıtlı hayvanların küpelerini virgülle ayırın; kayıtsızlar için boş bırakın.\n'+tags.map(k=>k.kupeNo).join(', '));if(answer===null)return;const nums=answer.split(',').map(x=>x.trim().toLowerCase()).filter(Boolean);removed=tags.filter(k=>nums.includes(String(k.kupeNo).toLowerCase()));if(new Set(nums).size!==nums.length||removed.length!==nums.length||removed.length>sayi||sayi-removed.length>Math.max(0,mevcutSayi-tags.length))return alert('Küpe seçimi uyuşmuyor.');}
+            localStorage.setItem(key,JSON.stringify(tags.filter(k=>!removed.includes(k))));v14Movement(pId);
+            kayitlar.push({ id: Date.now(), isim, tarih, sayi, canli, karkas, fiyat, maliyet, toplamKarkas, ciro, kar, kupeler:removed,patok:pId });
 
             let kalanSayi = mevcutSayi - sayi;
             sayiInput.value = kalanSayi;
@@ -2831,7 +2887,7 @@ function hareketModalKaydet() {
         const sourceKey=APP_PREFIX+'kupeler_p'+pId, targetKey=APP_PREFIX+'kupeler_p'+hedefId;
         const source=guvenliJsonParse(localStorage.getItem(sourceKey),[]), target=guvenliJsonParse(localStorage.getItem(targetKey),[]);
         if (source.length && adet !== kaynakSayi) return alert('Küpe kayıtlı patokta kısmi transfer V13 güvenlik nedeniyle kapalı. Tam transfer yapın.');
-        if (source.some(k=>target.some(t=>t.kupeNo===k.kupeNo))) return alert('Hedefte aynı küpe numarası var.');
+        if (source.some(k=>target.some(t=>String(t.kupeNo).toLowerCase()===String(k.kupeNo).toLowerCase()))) return alert('Hedefte aynı küpe numarası var.');
         for (const alan of ['alisFiyati','alisKg','birikmisYem']) {
             const a=document.getElementById('p'+pId+'_'+alan), b=document.getElementById('p'+hedefId+'_'+alan);
             b.value=((hedefSayi*(Number(b.value)||0)+adet*(Number(a.value)||0))/(hedefSayi+adet)).toFixed(2);
@@ -2839,7 +2895,7 @@ function hareketModalKaydet() {
         if (source.length) { localStorage.setItem(targetKey,JSON.stringify(target.concat(source))); localStorage.setItem(sourceKey,'[]'); }
         const health=guvenliJsonParse(localStorage.getItem(APP_PREFIX+'saglik'),[]);
         const copied=health.filter(k=>String(k.patok)===String(pId)).map((k,i)=>({...k,id:Date.now()+i,patok:String(hedefId)}));
-        localStorage.setItem(APP_PREFIX+'saglik',JSON.stringify(health.concat(copied)));
+        localStorage.setItem(APP_PREFIX+'saglik',JSON.stringify((adet===kaynakSayi ? health.map(k=>String(k.patok)===String(pId)?{...k,patok:String(hedefId)}:k) : health.concat(copied))));
         let yeniHedefSayi = hedefSayi + adet;
         if (kaynakKg > 0) {
             let yeniHedefKg = (hedefSayi > 0 && hedefKg > 0)
@@ -2848,6 +2904,7 @@ function hareketModalKaydet() {
             document.getElementById('p' + hedefId + '_kg').value = yeniHedefKg.toFixed(1);
         }
 
+        v14Movement(pId);v14Movement(hedefId);
         let kalanKaynakSayi = kaynakSayi - adet;
         kaynakSayiEl.value = kalanKaynakSayi;
         hedefSayiEl.value = yeniHedefSayi;
@@ -2860,16 +2917,31 @@ function hareketModalKaydet() {
         }
 
         hesapla();
+        saglikListele(); kupeListele(pId); kupeListele(hedefId);
         alert(`Patok ${pId}'den ${adet} baş hayvan Patok ${hedefId}'ye aktarıldı.`);
     } else if (tip === 'zayiat') {
+        const key=APP_PREFIX+'kupeler_p'+pId;
+        const tags=guvenliJsonParse(localStorage.getItem(key),[]);
+        let removed=[];
+        if(tags.length && adet===kaynakSayi) removed=tags.slice();
+        else if(tags.length) {
+            const answer=prompt('Ölen kayıtlı hayvanların küpe numaralarını virgülle ayırın. Kayıtsız hayvanlar için boş bırakın.\n'+tags.map(k=>k.kupeNo).join(', '));
+            if(answer===null) return;
+            const nums=answer.split(',').map(x=>x.trim().toLowerCase()).filter(Boolean);
+            removed=tags.filter(k=>nums.includes(String(k.kupeNo).toLowerCase()));
+            if(new Set(nums).size!==nums.length||removed.length!==nums.length||removed.length>adet||adet-removed.length>Math.max(0,kaynakSayi-tags.length)) return alert('Küpe seçimi hayvan sayısıyla uyuşmuyor.');
+        }
         let neden = document.getElementById('hareketModal_neden').value.trim() || "Belirtilmedi";
         let kayip = parseFloat(document.getElementById('hareketModal_kayip').value) || 0;
         let canliKg = parseFloat(document.getElementById('p' + pId + '_kg').value) || 0;
 
         let zayiatlar = JSON.parse(localStorage.getItem(APP_PREFIX + 'zayiatlar')) || [];
-        zayiatlar.push({ id: Date.now(), patok: pId, tarih: tarih || new Date().toISOString().split('T')[0], sayi: adet, canliKg, neden, kayip });
+        zayiatlar.push({ id: Date.now(), patok: pId, tarih: tarih || new Date().toISOString().split('T')[0], sayi: adet, canliKg, neden, kayip, kupeler: removed });
+        localStorage.setItem(key,JSON.stringify(tags.filter(k=>!removed.includes(k))));
+        kupeListele(pId);
         localStorage.setItem(APP_PREFIX + 'zayiatlar', JSON.stringify(zayiatlar));
 
+        v14Movement(pId);
         let kalanSayi = kaynakSayi - adet;
         kaynakSayiEl.value = kalanSayi;
         if (kalanSayi === 0) {
@@ -3539,3 +3611,35 @@ function kupeleriCsvIndir(pId) {
     ]);
     csvIndir('yildiz_patok' + pId + '_kupeler', ['Patok', 'Küpe No', 'Alış Kg', 'Son Tartım Kg', 'Durum', 'Not', 'Son Güncelleme'], satirlar);
 }
+
+// Actual feed consumption: measured group quantities, price and dry matter snapshots.
+function v132FeedRender(){
+ const el=document.getElementById('gercekYemPanel'); if(!el)return;
+ const mode=localStorage.getItem(APP_PREFIX+'gercekYemModu')==='1';
+ const rows=guvenliJsonParse(localStorage.getItem(APP_PREFIX+'gercekYemDefteri'),[]);
+ el.innerHTML='<h3>Gerçek yem tüketim defteri</h3><p>'+ (mode?'Gerçek kayıt modu açık. Otomatik stok ve yem gideri düşümü kapalı.':'Tahmini mod açık. Gerçek moda geçiş geçmiş tahminleri değiştirmez.')+'</p>'+
+ (!mode?'<button onclick="v132FeedEnable()">Gerçek kayıt moduna geç</button>':`<label>Patok</label><select id="v132Patok">${Array.from({length:patokSayisi},(_,i)=>'<option value="'+(i+1)+'">Patok '+(i+1)+'</option>').join('')}</select><label>Yem</label><select id="v132Yem" onchange="v132Price()">${yemListesi.map(y=>'<option value="'+escapeHTML(y.id)+'">'+escapeHTML(y.ad)+'</option>').join('')}</select><label>Gerçek tüketim (toplam kg)</label><input id="v132Kg" type="number" min="0" step="0.01"><label>Birim maliyet (TL/kg)</label><input id="v132Fiyat" type="number" min="0" step="0.01"><button onclick="v132FeedSave()">Bugünkü tüketimi kaydet</button><button onclick="v14CloseDay()">Patok için bugünü tamamla</button>`)+
+ '<p>Gerçek kayıt toplamı: '+paraFormat(rows.reduce((a,r)=>a+r.tutar,0))+' TL</p>'+rows.slice(-20).reverse().map(r=>'<p>'+escapeHTML(r.tarih)+' · Patok '+r.patok+' · '+escapeHTML(r.ad)+' · '+r.kg+' kg · '+paraFormat(r.tutar)+' TL</p>').join('');
+ if(mode)v132Price();
+}
+function v132Price(){const y=yemListesi.find(y=>y.id===document.getElementById('v132Yem')?.value);if(y)document.getElementById('v132Fiyat').value=y.fiyat;}
+function v132FeedEnable(){if(!confirm('Bugünden itibaren tüm patokların gerçek tüketimini elle kaydetmelisiniz. Önce stok ve birikmiş maliyetleri kontrol edin. Devam?'))return;gunlukOtomatikGuncelle();localStorage.setItem(APP_PREFIX+'gercekYemModu','1');tumAlanlarıKaydet();v132FeedRender();}
+function v132FeedSave(){
+ if(localStorage.getItem(APP_PREFIX+'gercekYemModu')!=='1')return;
+ const p=Number(document.getElementById('v132Patok').value),y=yemListesi.find(y=>y.id===document.getElementById('v132Yem').value);
+ const kg=Number(document.getElementById('v132Kg').value),priceEl=document.getElementById('v132Fiyat'),fiyat=Number(priceEl.value),adet=Number(document.getElementById('p'+p+'_sayi')?.value);
+ if(!y||!Number.isFinite(kg)||kg<=0||!priceEl.value||!Number.isFinite(fiyat)||fiyat<0||!Number.isInteger(adet)||adet<=0||!document.getElementById('p'+p+'_aktif')?.checked)return alert('Geçerli aktif patok, miktar ve fiyat girin.');
+ const stok=Number(localStorage.getItem(APP_PREFIX+'stok_'+y.id)||0);if(kg>stok)return alert('Yetersiz stok. Önce stok girişini kontrol edin.');
+ const tutar=kg*fiyat;if(!Number.isFinite(tutar))return;
+ if(!confirm(kg+' kg '+y.ad+' / '+paraFormat(tutar)+' TL kaydedilsin mi?'))return;
+ const rows=guvenliJsonParse(localStorage.getItem(APP_PREFIX+'gercekYemDefteri'),[]), d=new Date();
+ if(guvenliJsonParse(localStorage.getItem(APP_PREFIX+'fcrKapali_p'+p),[]).includes(d.toLocaleDateString('sv-SE')))return alert('Bu gün kapatılmış.');
+ rows.push({id:crypto.randomUUID(),tarih:d.toLocaleDateString('sv-SE'),patok:p,adet,ad:y.ad,yemId:y.id,kg,fiyat,km:y.km,tutar,tahmini:false});
+ const b=document.getElementById('p'+p+'_birikmisYem');b.value=((Number(b.value)||0)+tutar/adet).toFixed(2);
+ localStorage.setItem(APP_PREFIX+'gercekYemDefteri',JSON.stringify(rows));
+ localStorage.setItem(APP_PREFIX+'stok_'+y.id,String(stok-kg));const st=document.getElementById('stok_'+y.id);if(st)st.value=stok-kg;
+ tumAlanlarıKaydet();hesapla();stokGoster();v132FeedRender();
+}
+
+function v14CloseDay(){const p=Number(document.getElementById('v132Patok').value),date=new Date().toLocaleDateString('sv-SE');const key=APP_PREFIX+'fcrKapali_p'+p;const rows=guvenliJsonParse(localStorage.getItem(APP_PREFIX+'gercekYemDefteri'),[]);if(!rows.some(r=>r.patok===p&&r.tarih===date))return alert('Önce tüketim girin.');if(!confirm('Bugünkü tüm gerçek tüketimler (yem artıkları düşülmüş) kaydedildi mi? Patok hayvan grubu değişmediyse günü kapatın.'))return;localStorage.setItem(key,JSON.stringify([...new Set([...guvenliJsonParse(localStorage.getItem(key),[]),date])]));bulutaYedekleZamanla();tartimListele(p);alert('Gün kapatıldı.');}
+function v14Movement(p){const key=APP_PREFIX+'fcrHareket_p'+p;localStorage.setItem(key,JSON.stringify([...guvenliJsonParse(localStorage.getItem(key),[]),new Date().toLocaleDateString('sv-SE')]));}

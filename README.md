@@ -1,4 +1,4 @@
-# Yıldız Çiftlik V13 — pilot sürüm
+# Yıldız Çiftlik V13.1 — pilot sürüm
 
 ## Kurulum
 1. V12'de her işletmenin JSON yedeğini alın. GitHub deposunun mevcut sürümünü saklayın.
@@ -15,3 +15,19 @@
 
 ## Sınırlar
 Canlı Firebase ve telefon testi yapılmadı. Offline ilk giriş desteklenmez; SDK önbelleği ilk çevrimiçi kurulumda oluşur. IndexedDB, kayıt bazlı otomatik birleştirme, gerçek tüketim defteri ve bireysel sağlık modeli henüz yoktur. Arınma kilidi uygulama düzeyindedir; veteriner kontrolünün yerini tutmaz. Bağımsız geçmiş kesim kayıtları ayrı işlevdir. V13 pilot kullanım içindir.
+
+## V13.1
+Her açılışta ve bağlantı dönüşünde bulut kontrolü; dakikada bir tekrar kontrol. Çakışmada eşitleme göstergesine dokunarak iki kopyayı JSON olarak indirin. Otomatik birleştirme yoktur. Tam transferde sağlık kayıtları taşınır, kısmi transferde grup sağlık kayıtları ihtiyatlı biçimde kopyalanır. Zayiatta küpe seçimi yapılır ve kayıt zayiat geçmişinde saklanır. Günlük otomatik maliyet işlemlerinin tahmini fiyat/rasyon anlık görüntüsü JSON yedeğine eklenir; gerçek tüketim defteri değildir. SDK önbelleği tamamlanmadan yeni service worker etkinleşmez. İlk çevrimiçi kurulum gereklidir. Node ile `node tests/sync.test.cjs` çalıştırılabilir. Canlı Firebase ve telefon testleri yapılmamıştır.
+
+## V13.2
+- Bağımsız işletmelerdeki değişiklikler üç yönlü birleştirilir. Aynı işletmede eşzamanlı farklı değişiklikler güvenlik için elle kurtarmaya bırakılır.
+- Stok sekmesinde gerçek yem tüketim defteri: ileriye dönük gerçek mod, ölçülen toplam kg ve birim maliyet kaydı; otomatik tahmini stok/maliyet düşümü kapanır. Geçmiş tahminler gerçek kayda dönüşmez. Her patok/yem tüketimi elle girilir; aynı kaydı iki kez girmeyin.
+- IndexedDB hesap bazlı kurtarma kopyası; mevcut arayüz LocalStorage kullanmaya devam eder. İlk çevrimdışı kullanım öncesi çevrimiçi giriş ve service worker kurulumunun tamamlanması gerekir. Firebase SDK CDN üzerinden önbelleğe alınır.
+- Canlı Firebase ve telefon testleri yapılmadı. Üretim verilerinden önce JSON yedeği alın ve ayrı test işletmesinde deneyin.
+
+## V14 pilot (kısmi altyapı güncellemesi)
+- Önce JSON yedeği alın ve ayrı test ortamında deneyin. Mevcut Firebase kuralları değişmedi.
+- FCR iki tartım arasındaki başlangıç günü dahil, son tartım günü hariç kapatılmış gerçek tüketim günleriyle hesaplanır. Tartımlar gün başı kabul edilir. Sabit hayvan grubu gerekir; elle sayı değişiklikleri otomatik doğrulanmaz. Gün kapatmadan önce net tüketimi kontrol edin. Eski kayıtlar geriye dönük kapatılmaz.
+- Kesimde küpeler arşivlenir. IndexedDB kurtarma kopyasında senkronizasyon tabanı da saklanır.
+- Tam IndexedDB geçişi, kayıt bazlı bulut eşitleme, bireysel hayvan modeli ve SDK yerelleştirme tamamlanmadı. CDN erişimi bu ortamda başarısız. Canlı Firebase ve telefon testi yapılmadı.
+- Test: node tests/sync.test.cjs ve node tests/fcr.test.cjs.
