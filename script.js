@@ -1,6 +1,6 @@
 // ═══════════════════════════════════════════════════════════════════════════
-// YILDIZ ÇİFTLİK YÖNETİM SİSTEMİ — v15 sync
-// Hayvan Başı Dinamik Rasyon · Tahmini Kümülatif Yem Gideri · Tartım & FCR
+// YILDIZ ÇİFTLİK YÖNETİM SİSTEMİ — v16 patok rasyon
+// Patok Toplamı Dinamik Rasyon · Tahmini Kümülatif Yem Gideri · Tartım & FCR
 // İlaç Arınma Kilidi · Cari Takip · Offline SVG Grafikler · WhatsApp & PDF
 // ═══════════════════════════════════════════════════════════════════════════
 
@@ -1196,17 +1196,7 @@ function uygulamaBaslat() {
         yemListesi.forEach(y => {
             let el = document.getElementById('p' + i + '_hb_' + y.id);
             if (!el) return;
-            let val = localStorage.getItem(APP_PREFIX + 'p' + i + '_hb_' + y.id);
-            if (val !== null) {
-                el.value = val;
-            } else {
-                // Eski sürüm patok toplamından hayvan başına geçiş
-                let eskiTop = parseFloat(localStorage.getItem(APP_PREFIX + 'p' + i + '_' + y.id));
-                let pSayi = parseFloat(localStorage.getItem(APP_PREFIX + 'p' + i + '_sayi')) || 0;
-                if (eskiTop > 0 && pSayi > 0) {
-                    el.value = (eskiTop / pSayi).toFixed(2);
-                }
-            }
+            el.value = patokYemKayitliToplam(i, y.id);
         });
     }
 
@@ -1260,7 +1250,7 @@ function tumAlanlarıKaydet() {
         });
         yemListesi.forEach(y => {
             let el = document.getElementById('p' + i + '_hb_' + y.id);
-            if (el) localStorage.setItem(APP_PREFIX + 'p' + i + '_hb_' + y.id, el.value);
+            if (el && (el.value !== '' || patokHayvanSayisi(i) > 0 || localStorage.getItem(APP_PREFIX + 'p' + i + '_pt_' + y.id) !== null)) localStorage.setItem(APP_PREFIX + 'p' + i + '_pt_' + y.id, el.value);
         });
     }
     bulutaYedekleZamanla();
@@ -1310,7 +1300,7 @@ function gunlukOtomatikGuncelle() {
                 let gunlukHbMaliyet = 0;
                 const yemDetay=[];
                 yemListesi.forEach(y => {
-                    let hbKg = parseFloat(document.getElementById('p' + i + '_hb_' + y.id)?.value) || 0;
+                    let hbKg = patokYemHayvanBasi(i, y.id);
                     gunlukHbMaliyet += (hbKg * y.fiyat);
                     if(hbKg>0) yemDetay.push({id:y.id,ad:y.ad,kgBas:hbKg,fiyat:y.fiyat,km:y.km});
                 });
@@ -1330,10 +1320,30 @@ function gunlukOtomatikGuncelle() {
 }
 
 // ─── PATOK EKLE / SİL / YEM GİRDİLERİNİ ÇİZ ─────────────────────────────────
+function patokYemKayitliToplam(p, id) {
+    const key = APP_PREFIX + 'p' + p;
+    const total = localStorage.getItem(key + '_pt_' + id);
+    if (total !== null) return total;
+    const hb = localStorage.getItem(key + '_hb_' + id);
+    const n = Math.max(0, Number(localStorage.getItem(key + '_sayi')) || 0);
+    if (hb !== null && hb !== '' && n > 0) return String(Number((Math.max(0, Number(hb) || 0) * n).toFixed(6)));
+    return localStorage.getItem(key + '_' + id) ?? '';
+}
+function patokYemToplam(p, id) {
+    return Math.max(0, Number(document.getElementById('p' + p + '_hb_' + id)?.value) || 0);
+}
+function patokHayvanSayisi(p) {
+    return Math.max(0, Number(document.getElementById('p' + p + '_sayi')?.value) || 0);
+}
+function patokYemHayvanBasi(p, id) {
+    const n = patokHayvanSayisi(p);
+    return n > 0 ? patokYemToplam(p, id) / n : 0;
+}
+
 function patokYemGirdiHTML(pId) {
     return yemListesi.map(y => {
-        let kayitliVal = localStorage.getItem(APP_PREFIX + 'p' + pId + '_hb_' + y.id) || '';
-        return `<div><label class="kucuk-label">${escapeHTML(y.ad)} (kg/baş)</label><input type="number" id="p${pId}_hb_${escapeHTML(y.id)}" step="0.05" value="${escapeHTML(kayitliVal)}" placeholder="0"></div>`;
+        let kayitliVal = patokYemKayitliToplam(pId, y.id);
+        return `<div><label class="kucuk-label">${escapeHTML(y.ad)} (kg/patok)</label><input min="0" type="number" id="p${pId}_hb_${escapeHTML(y.id)}" step="0.05" value="${escapeHTML(kayitliVal)}" placeholder="0"></div>`;
     }).join('');
 }
 
@@ -1385,7 +1395,7 @@ function patokEkle(kaydet = true) {
                 <button type="button" class="btn-soft-green" onclick="sablonKaydet(${pId})">Şablon Kaydet</button>
                 <button type="button" class="btn-soft-red" onclick="sablonSil(${pId})" title="Seçili Şablonu Sil">×</button>
             </div>
-            <div style="font-size:11px; font-weight:700; color:var(--text-muted); text-transform:uppercase; margin:8px 0 6px;">Günlük Hayvan Başı Rasyon (kg / baş)</div>
+            <div style="font-size:11px; font-weight:700; color:var(--text-muted); text-transform:uppercase; margin:8px 0 6px;">Günlük Patok Toplam Rasyonu (kg / patok)</div>
             <div id="p${pId}_yemGrid" class="grid-5">
                 ${patokYemGirdiHTML(pId)}
             </div>
@@ -1481,7 +1491,7 @@ function gecmisYemTahminiDoldur(pId) {
 
     let gunlukHb = 0;
     yemListesi.forEach(y => {
-        let hbKg = parseFloat(document.getElementById('p' + pId + '_hb_' + y.id)?.value) || 0;
+        let hbKg = patokYemHayvanBasi(pId, y.id);
         gunlukHb += (hbKg * y.fiyat);
     });
 
@@ -1513,7 +1523,11 @@ function patokSil(silId) {
             let val = localStorage.getItem(APP_PREFIX + 'p' + sonrakiId + '_hb_' + y.id);
             if (val !== null) localStorage.setItem(APP_PREFIX + 'p' + i + '_hb_' + y.id, val);
             else localStorage.removeItem(APP_PREFIX + 'p' + i + '_hb_' + y.id);
-            localStorage.removeItem(APP_PREFIX + 'p' + i + '_' + y.id);
+            for (const suffix of ['_pt_', '_']) {
+                const old = localStorage.getItem(APP_PREFIX + 'p' + sonrakiId + suffix + y.id);
+                const key = APP_PREFIX + 'p' + i + suffix + y.id;
+                if (old === null) localStorage.removeItem(key); else localStorage.setItem(key, old);
+            }
         });
         let tVal = localStorage.getItem(APP_PREFIX + 'tartim_p' + sonrakiId);
         if (tVal !== null) localStorage.setItem(APP_PREFIX + 'tartim_p' + i, tVal);
@@ -1527,6 +1541,7 @@ function patokSil(silId) {
     // Son sıradaki boşalan anahtarları temizle
     PATOK_TEMEL_ALANLARI.forEach(alan => localStorage.removeItem(APP_PREFIX + 'p' + patokSayisi + '_' + alan));
     yemListesi.forEach(y => {
+        localStorage.removeItem(APP_PREFIX + 'p' + patokSayisi + '_pt_' + y.id);
         localStorage.removeItem(APP_PREFIX + 'p' + patokSayisi + '_hb_' + y.id);
         localStorage.removeItem(APP_PREFIX + 'p' + patokSayisi + '_' + y.id);
     });
@@ -1760,15 +1775,15 @@ function hesapla() {
         let patokToplamDetay = [];
 
         yemListesi.forEach(y => {
-            let hbKg = parseFloat(document.getElementById('p' + i + '_hb_' + y.id)?.value) || 0;
-            let patokKg = hbKg * s;
+            let hbKg = patokYemHayvanBasi(i, y.id);
+            let patokKg = s > 0 ? patokYemToplam(i, y.id) : 0;
             let hbTutar = hbKg * y.fiyat;
             let patokTutar = patokKg * y.fiyat;
 
             hb_maliyet += hbTutar;
 
             if (hbKg > 0) {
-                patokToplamDetay.push(`${escapeHTML(y.ad)}: <strong>${patokKg.toFixed(1)} kg</strong>`);
+                patokToplamDetay.push(`${escapeHTML(y.ad)}: <strong>${patokKg.toFixed(2)} kg</strong> (${hbKg.toFixed(2)} kg/baş)`);
                 let kmOran = (y.km || 88) / 100;
                 if (y.tip === 'kaba') {
                     kabaKilo_hb += hbKg;
@@ -1789,7 +1804,7 @@ function hesapla() {
             }
         });
 
-        let pt_maliyet = hb_maliyet * s;
+        let pt_maliyet = hb_maliyet * Math.max(0, s);
         if (p_aktif) genelGider += pt_maliyet;
 
         let rasyonHP = kesifKilo_hb > 0 ? (kesifHPToplam / kesifKilo_hb) : 0;
@@ -3212,12 +3227,13 @@ function sablonUygula(pId) {
     if (!sel || !sel.value) { alert("Lütfen uygulamak için bir rasyon şablonu seçin."); return; }
     let sablon = rasyonSablonlari.find(s => s.id === sel.value);
     if (!sablon) return;
+    if (!patokHayvanSayisi(pId)) return alert('Önce hayvan sayısını girin.');
 
     yemListesi.forEach(y => {
         let el = document.getElementById('p' + pId + '_hb_' + y.id);
         if (el) {
             let val = (sablon.yemler && sablon.yemler[y.id] !== undefined) ? sablon.yemler[y.id] : '';
-            el.value = val;
+            el.value = val === '' ? '' : Number((Number(val) * patokHayvanSayisi(pId)).toFixed(6));
         }
     });
     hesapla();
@@ -3230,7 +3246,7 @@ function sablonKaydet(pId) {
     let yemler = {};
     let doluVar = false;
     yemListesi.forEach(y => {
-        let val = parseFloat(document.getElementById('p' + pId + '_hb_' + y.id)?.value) || 0;
+        let val = patokYemHayvanBasi(pId, y.id);
         if (val > 0) { yemler[y.id] = val; doluVar = true; }
     });
     if (!doluVar) { alert("Şablon kaydetmek için patokta en az bir yem miktarı girili olmalıdır."); return; }

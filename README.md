@@ -37,3 +37,6 @@ Her açılışta ve bağlantı dönüşünde bulut kontrolü; dakikada bir tekra
 - Aynı işletmede çözülemeyen değişikliklerde bulut sürümü esas alınır; iki sürüm IndexedDB ve Firebase `_syncRecovery` altında arşivlenir. Bulut sürümü yoksa yerel sürüm korunur. Durum yazısına dokunarak bulut arşivi indirilebilir. Arşiv otomatik geri yüklenmez.
 - Başarısız eşitleme 15 saniye sonra yeniden denenir; eşzamanlı çağrılar tek işlemde toplanır.
 - Canlı Firebase hesabında uçtan uca test yapılmamıştır. Güncellemeden önce JSON yedeği alın.
+
+## V16
+Patok yem girişleri günlük toplam kg olarak saklanır. Eski kg/baş kayıtları hayvan sayısı ile dönüştürülür. Şablonlar kg/baş olarak kalır ve uygulanırken toplam kg hesaplanır. Hayvan sayısı sıfır olan patoklar tüketim hesabına dahil edilmez. Tüm cihazları V16 sürümüne güncelleyin.
