@@ -1452,3 +1452,6 @@ button:active { transform: scale(0.99); }
     border-top: 1px solid var(--border);
     background: var(--surface);
 }
+
+/* V13 responsive workflow additions */
+.v13note{font-size:12px;color:var(--text-muted);margin:8px 0 12px}.v13line{padding:8px 0;border-bottom:1px solid var(--border);font-size:12px;overflow-wrap:anywhere}.v13scroll{max-height:320px;overflow:auto;margin-top:10px}.panel-card summary{cursor:pointer;font-weight:700;margin-bottom:8px}.v13line:last-child{border:0}.dortlu-grup>div{min-width:0}.dortlu-grup label{display:block;font-size:12px;font-weight:600;margin:4px 0}.panel-card button{margin-top:5px}button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #2563eb;outline-offset:2px}@media(min-width:1000px){.container,.app-header-inner{max-width:1120px}.patok-card .grid-5{grid-template-columns:repeat(auto-fit,minmax(130px,1fr))}}@media(max-width:600px){.header-actions{flex-wrap:wrap}.header-actions .icon-btn{min-height:40px}.modul-btn,.sekme-btn{min-height:44px}input,select{font-size:16px!important}.panel-card{padding:12px}.patok-aksiyonlar button{min-height:42px}.app-header-inner{gap:6px}}@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
