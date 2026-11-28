@@ -39,7 +39,10 @@
                 <div class="brand-icon">Y</div>
                 <div>
                     <div class="brand-title">Yıldız Çiftlik</div>
-                    <div class="brand-sub">Çiftlik Yönetim Sistemi</div>
+                    <div class="sync-badge" id="syncDurumBar">
+                        <span class="sync-dot local" id="syncDot"></span>
+                        <span id="syncMetin">Yerel Mod</span>
+                    </div>
                 </div>
             </div>
             <div class="header-actions">
@@ -70,7 +73,7 @@
             <div class="kpi-card">
                 <div class="kpi-label">Aktif Besi</div>
                 <div class="kpi-value kpi-blue" id="kpiAktifHayvan">0 Baş</div>
-                <div class="kpi-sub" id="kpiPatokSayisi">0 Aktif Patok</div>
+                <div class="kpi-sub" id="kpiPatokSayisi">0 aktif patok</div>
             </div>
             <div class="kpi-card">
                 <div class="kpi-label">Günlük Yem</div>
@@ -99,26 +102,31 @@
         <!-- ═══ BESİ MODÜLÜ ═══ -->
         <div id="besiModulu" class="modul-icerik aktif-modul-icerik">
             <div class="sekme-menu">
-                <button type="button" class="sekme-btn aktif" onclick="sekmeDegistir('rasyonSekmesi', this)">Rasyon & Yem</button>
-                <button type="button" class="sekme-btn" onclick="sekmeDegistir('finansSekmesi', this)">Finans & Maliyet</button>
+                <button type="button" class="sekme-btn aktif" onclick="sekmeDegistir('rasyonSekmesi', this)">Patoklar (Rasyon & Finans)</button>
                 <button type="button" class="sekme-btn" onclick="sekmeDegistir('stokSekmesi', this)">Stok Takibi</button>
-                <button type="button" class="sekme-btn" onclick="sekmeDegistir('saglikSekmesi', this)">Sağlık & Aşı</button>
-                <button type="button" class="sekme-btn" onclick="sekmeDegistir('giderSekmesi', this)">Giderler</button>
+                <button type="button" class="sekme-btn" onclick="sekmeDegistir('saglikSekmesi', this)">Sağlık & Arınma</button>
+                <button type="button" class="sekme-btn" onclick="sekmeDegistir('giderSekmesi', this)">Gider & Cari</button>
+                <button type="button" class="sekme-btn" onclick="sekmeDegistir('grafikSekmesi', this)">Grafikler</button>
             </div>
 
+            <!-- 1. PATOKLAR (BİRLEŞİK RASYON + FİNANS + TARTIM) -->
             <div id="rasyonSekmesi" class="sekme-icerik aktif-sekme">
                 <details class="fiyat-akordeon" open>
-                    <summary>Yem Birim Fiyatları & Değerler</summary>
-                    <div class="fiyat-grid">
-                        <div class="form-group"><label>Arpa (kg/TL)</label><input type="number" id="fiyatArpa" step="0.1"></div>
-                        <div class="form-group"><label>Arpa Torba (kg)</label><input type="number" id="arpaTorbaKg" placeholder="Örn: 43"></div>
-                        <div class="form-group"><label>Mısır Flake (40kg)</label><input type="number" id="fiyatMisir" step="0.1"></div>
-                        <div class="form-group"><label>Yem (50kg)</label><input type="number" id="fiyatYem" step="0.1"></div>
-                        <div class="form-group"><label>Soya Küspesi (kg/TL)</label><input type="number" id="fiyatSoya" step="0.1"></div>
-                        <div class="form-group"><label>Buğday (kg/TL)</label><input type="number" id="fiyatBugday" step="0.1"></div>
-                        <div class="form-group"><label>Katkı / Premiks (kg/TL)</label><input type="number" id="fiyatKatki" step="0.1" placeholder="Soda/Mermer/Vit"></div>
-                        <div class="form-group"><label>Saman (kg/TL)</label><input type="number" id="fiyatSaman" step="0.1"></div>
+                    <summary>Yem Fiyatları, Dinamik Yemler & Et Fiyatı</summary>
+                    <div style="padding: 12px 16px 0; display:flex; flex-wrap:wrap; gap:10px; align-items:flex-end;">
+                        <div class="form-group" style="flex:1; min-width:160px; margin-bottom:0;">
+                            <label>Güncel Karkas Et Fiyatı (TL/kg)</label>
+                            <input type="number" id="guncelEtFiyati" placeholder="Örn: 380">
+                        </div>
+                        <button type="button" class="btn-pill btn-pill-primary" onclick="yeniYemModalAc()" style="height:39px;">+ Yeni Yem Tanımla</button>
                     </div>
+                    <div style="padding: 6px 16px 0;">
+                        <label class="checkbox-satir" style="margin-top:4px;">
+                            <input type="checkbox" id="genelGiderDahilEt">
+                            <span><strong>Genel Giderleri Dahil Et:</strong> Giderler sekmesindeki tutarı aktif hayvan başına maliyete ekle.</span>
+                        </label>
+                    </div>
+                    <div id="dinamikYemFiyatAlani" class="fiyat-grid"></div>
                 </details>
 
                 <div id="patoklar"></div>
@@ -128,70 +136,38 @@
                 <div class="result-box" id="genelSonucAlani" style="display:none;"></div>
             </div>
 
-            <div id="finansSekmesi" class="sekme-icerik">
-                <div class="panel-card">
-                    <h3>Finansal Parametreler</h3>
-                    <div class="form-group">
-                        <label>Güncel Karkas Et Fiyatı (TL/kg)</label>
-                        <input type="number" id="guncelEtFiyati" placeholder="Örn: 380">
-                    </div>
-                    <label class="checkbox-satir">
-                        <input type="checkbox" id="genelGiderDahilEt">
-                        <span><strong>Genel Giderleri Dahil Et:</strong> Giderler sekmesindeki toplam tutarı aktif hayvan başına paylaştır.</span>
-                    </label>
-                </div>
-                <div id="finansPatoklar"></div>
-            </div>
-
+            <!-- 2. STOK TAKİBİ (DİNAMİK YEMLERE BAĞLI) -->
             <div id="stokSekmesi" class="sekme-icerik">
                 <div class="panel-card">
-                    <h3>Depodaki Mevcut Stoklar</h3>
-                    <div class="ikili-grup">
-                        <div class="form-group">
-                            <label>Arpa Stok</label>
-                            <div class="stok-girdi">
-                                <input type="number" id="stokArpa" placeholder="Miktar" style="flex: 2;">
-                                <select id="stokArpaBirim" style="flex: 1.5;">
-                                    <option value="kg">kg</option>
-                                    <option value="torba">Torba</option>
-                                </select>
-                            </div>
-                        </div>
-                        <div class="form-group">
-                            <label>1 Torba Arpa (kg)</label>
-                            <input type="number" id="arpaTorbaKg_stok" disabled>
-                        </div>
-                    </div>
-                    <div class="ikili-grup">
-                        <div class="form-group"><label>Mısır Flake (Torba)</label><input type="number" id="stokMisir"></div>
-                        <div class="form-group"><label>Fabrika Yemi (Torba)</label><input type="number" id="stokYem"></div>
-                    </div>
-                    <div class="ikili-grup">
-                        <div class="form-group"><label>Soya Küspesi (kg)</label><input type="number" id="stokSoya"></div>
-                        <div class="form-group"><label>Buğday (kg)</label><input type="number" id="stokBugday"></div>
-                    </div>
-                    <div class="ikili-grup">
-                        <div class="form-group"><label>Katkı / Premiks (kg)</label><input type="number" id="stokKatki"></div>
-                        <div class="form-group"><label>Saman (kg)</label><input type="number" id="stokSaman"></div>
-                    </div>
+                    <h3>Depodaki Mevcut Stoklar (kg)</h3>
+                    <p style="font-size:12px; color:var(--text-muted); margin-top:-4px; margin-bottom:12px;">
+                        Tanımlı tüm yemlerin depo miktarını kg cinsinden girin. Her gün aktif patokların tüketimi stoktan otomatik düşülür.
+                    </p>
+                    <div id="dinamikStokGirdiAlani" class="dortlu-grup"></div>
                 </div>
                 <div id="stokSonucAlani" style="display:none; margin-top: 14px;"></div>
             </div>
 
+            <!-- 3. SAĞLIK & ARINMA SÜRESİ -->
             <div id="saglikSekmesi" class="sekme-icerik">
                 <div class="panel-card">
-                    <h3>Aşı ve İlaç Kaydı Ekle</h3>
+                    <h3>Aşı, İlaç ve Arınma Süresi Kaydı</h3>
                     <div class="dortlu-grup">
                         <div class="form-group"><label>Patok Seç</label><select id="saglikPatokSec"></select></div>
-                        <div class="form-group"><label>Tarih</label><input type="date" id="saglikTarih"></div>
-                        <div class="form-group"><label>Aşı / İlaç Adı</label><input type="text" id="saglikIlac" placeholder="Örn: Şap Aşısı"></div>
-                        <div class="form-group"><label>Doz / Tekrar</label><input type="text" id="saglikDoz" placeholder="Örn: 5 ml"></div>
+                        <div class="form-group"><label>Uygulama Tarihi</label><input type="date" id="saglikTarih"></div>
+                        <div class="form-group"><label>Aşı / İlaç Adı</label><input type="text" id="saglikIlac" placeholder="Örn: Antibiyotik / Şap"></div>
+                        <div class="form-group"><label>Doz / Not</label><input type="text" id="saglikDoz" placeholder="Örn: 5 ml"></div>
+                    </div>
+                    <div class="form-group">
+                        <label>Et Arınma Süresi (Gün) <span style="font-size:11px; color:var(--text-muted); font-weight:400;">(Yoksa 0 bırakın — süresi dolmadan kesimde uyarır)</span></label>
+                        <input type="number" id="saglikArinma" value="0" min="0" placeholder="Örn: 28">
                     </div>
                     <button type="button" onclick="saglikKaydet()" class="btn-purple" style="margin-top: 8px;">Sağlık Kaydını Ekle</button>
                 </div>
                 <div id="saglikGecmisi" style="margin-top: 14px; overflow-x: auto;"></div>
             </div>
 
+            <!-- 4. GİDER & CARİ TAKİBİ -->
             <div id="giderSekmesi" class="sekme-icerik">
                 <div class="panel-card">
                     <h3>Çiftlik Gideri Ekle</h3>
@@ -213,6 +189,45 @@
                 </div>
                 <div id="giderOzetAlani" class="result-box" style="margin-top:14px; display:none;"></div>
                 <div id="giderListesi" style="margin-top: 14px; overflow-x: auto;"></div>
+
+                <!-- CARİ / ALACAK-VERECEK -->
+                <div class="panel-card" style="margin-top: 22px;">
+                    <h3>Cari Hesap (Alacak / Verecek Takibi)</h3>
+                    <div class="dortlu-grup">
+                        <div class="form-group"><label>Kişi / Firma</label><input type="text" id="cariKisi" placeholder="Örn: Yemci Ahmet / Kasap"></div>
+                        <div class="form-group"><label>Tür</label>
+                            <select id="cariTur">
+                                <option value="Verecek">Verecek (Borç)</option>
+                                <option value="Alacak">Alacak (Tahsilat)</option>
+                            </select>
+                        </div>
+                        <div class="form-group"><label>Tutar (TL)</label><input type="number" id="cariTutar" placeholder="Örn: 25000"></div>
+                        <div class="form-group"><label>Vade Tarihi</label><input type="date" id="cariVade"></div>
+                    </div>
+                    <div class="form-group"><label>Açıklama</label><input type="text" id="cariAciklama" placeholder="Örn: 5 ton arpa kalanı"></div>
+                    <button type="button" onclick="cariEkle()" class="btn-blue" style="margin-top: 8px;">Cari Kayıt Ekle</button>
+                </div>
+                <div id="cariOzetAlani" class="result-box" style="margin-top:14px; display:none;"></div>
+                <div id="cariListesi" style="margin-top: 14px; overflow-x: auto;"></div>
+            </div>
+
+            <!-- 5. GRAFİKLER -->
+            <div id="grafikSekmesi" class="sekme-icerik">
+                <div class="panel-card">
+                    <h3>Patok Bazlı Maliyet vs. Tahmini Gelir (TL/Baş)</h3>
+                    <div id="grafikMaliyetGelir"></div>
+                </div>
+                <div class="panel-card">
+                    <h3>
+                        <span>Tartım Büyüme Eğrisi</span>
+                        <select id="grafikPatokSec" onchange="grafikleriCiz()" style="width:auto; padding:5px 10px; font-size:12px;"></select>
+                    </h3>
+                    <div id="grafikTartimEgrisi"></div>
+                </div>
+                <div class="panel-card">
+                    <h3>Çiftlik Gider Dağılımı</h3>
+                    <div id="grafikGiderDagilimi"></div>
+                </div>
             </div>
         </div>
 
@@ -310,9 +325,7 @@
         <!-- ═══ KESİM & GEÇMİŞ MODÜLÜ ═══ -->
         <div id="kesimModulu" class="modul-icerik">
             <div class="panel-card">
-                <h3>
-                    <span>Kesim Geçmişi & Kâr Raporu</span>
-                </h3>
+                <h3><span>Kesim Geçmişi & Kâr Raporu</span></h3>
                 <button type="button" onclick="yeniBagimsizKesimEkle()" class="btn-primary">+ Geçmiş Kesim Kaydı Ekle</button>
             </div>
             <div id="kesimOzetAlani" class="result-box" style="margin-bottom:14px; display:none;"></div>
@@ -325,34 +338,41 @@
             </div>
         </div>
 
-        <!-- KULLANIM İSTATİSTİKLERİ -->
-        <div class="sayac-bar">
-            <div class="sayac-baslik">Uygulama Kullanım İstatistikleri</div>
-            <div class="sayac-grid">
-                <div class="sayac-kutu">
-                    <div class="sayac-etiket">Bugün</div>
-                    <div id="sayacGunluk" class="sayac-deger" style="color: var(--blue);">0</div>
-                </div>
-                <div class="sayac-kutu">
-                    <div class="sayac-etiket">Bu Hafta</div>
-                    <div id="sayacHaftalik" class="sayac-deger" style="color: var(--brand);">0</div>
-                </div>
-                <div class="sayac-kutu">
-                    <div class="sayac-etiket">Bu Ay</div>
-                    <div id="sayacAylik" class="sayac-deger" style="color: var(--amber);">0</div>
-                </div>
-                <div class="sayac-kutu">
-                    <div class="sayac-etiket">Toplam</div>
-                    <div id="sayacToplam" class="sayac-deger" style="color: var(--text);">0</div>
-                </div>
-            </div>
-        </div>
-
         <div class="yapimci-bilgi">
             Geliştirici: <strong>Fatih Yıldız</strong>
             <div class="sosyal-medya">
                 <a href="https://instagram.com/zfatihyildiz" target="_blank" class="btn-instagram">@zfatihyildiz</a>
             </div>
+        </div>
+    </div>
+</div>
+
+<!-- YENİ YEM EKLEME MODALI -->
+<div id="yemModal" class="modal-overlay">
+    <div class="modal-box">
+        <div class="modal-header">
+            <h3>Yeni Yem Kalemi Tanımla</h3>
+            <button type="button" class="modal-close" onclick="document.getElementById('yemModal').style.display='none'">×</button>
+        </div>
+        <div class="form-group"><label>Yem Adı</label><input type="text" id="yemModal_ad" placeholder="Örn: Mısır Silajı, Pancar Küspesi, Yonca"></div>
+        <div class="ikili-grup">
+            <div class="form-group"><label>Yem Tipi</label>
+                <select id="yemModal_tip">
+                    <option value="kesif">Kesif Yem</option>
+                    <option value="kaba">Kaba Yem</option>
+                    <option value="katki">Katkı / Premiks</option>
+                </select>
+            </div>
+            <div class="form-group"><label>Birim Fiyat (TL/kg)</label><input type="number" id="yemModal_fiyat" step="0.1" placeholder="Örn: 3.5"></div>
+        </div>
+        <div class="uclu-grup">
+            <div class="form-group"><label>Ham Protein (%)</label><input type="number" id="yemModal_hp" step="0.1" value="10"></div>
+            <div class="form-group"><label>Enerji (ME)</label><input type="number" id="yemModal_me" step="0.1" value="2.5"></div>
+            <div class="form-group"><label>Kuru Madde (%)</label><input type="number" id="yemModal_km" step="1" value="88" placeholder="Silaj: 32"></div>
+        </div>
+        <div style="display:flex; gap:10px; margin-top:16px;">
+            <button type="button" onclick="yeniYemKaydet()" class="btn-primary" style="flex:1;">Yemi Ekle</button>
+            <button type="button" onclick="document.getElementById('yemModal').style.display='none'" class="btn-pill" style="flex:1; padding:11px;">İptal</button>
         </div>
     </div>
 </div>
@@ -386,11 +406,6 @@
             <label id="lbl_maliyet">Toplam Maliyet (TL) <span style="font-size:10px; color:#64748b;">(Alış + Yem Gideri)</span></label>
             <input type="number" id="kesimModal_maliyet">
         </div>
-
-        <label id="kesimModal_yemOrantilaWrap" class="checkbox-satir" style="display:none;">
-            <input type="checkbox" id="kesimModal_yemOrantila" checked>
-            <span><strong>Kısmi kesimde</strong> kalan hayvanlara göre patok toplam yem miktarını orantılı düşür.</span>
-        </label>
 
         <div style="display:flex; gap:10px; margin-top:18px;">
             <button type="button" onclick="kesimModalKaydet()" class="btn-primary" style="flex:1;">Kaydet</button>
@@ -434,15 +449,10 @@
                 <input type="text" id="hareketModal_neden" placeholder="Örn: Şişkinlik, solunum enfeksiyonu...">
             </div>
             <div class="form-group">
-                <label>Tahmini Maddi Kayıp (TL) <span style="font-size:10px; color:#64748b;">(Otomatik hesaplanır)</span></label>
+                <label>Tahmini Maddi Kayıp (TL)</label>
                 <input type="number" id="hareketModal_kayip">
             </div>
         </div>
-
-        <label class="checkbox-satir">
-            <input type="checkbox" id="hareketModal_yemOrantila" checked>
-            <span>Patok toplam yem miktarlarını hayvan sayısına göre orantılı güncelle.</span>
-        </label>
 
         <div style="display:flex; gap:10px; margin-top:18px;">
             <button type="button" onclick="hareketModalKaydet()" class="btn-blue" style="flex:1;">Uygula</button>
@@ -450,6 +460,9 @@
         </div>
     </div>
 </div>
+
+<!-- PDF / YAZDIRMA ALANI -->
+<div id="yazdirAlani"></div>
 
 <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-auth-compat.js"></script>

@@ -1,10 +1,9 @@
-// GOOGLE İLE GİRİŞ FONKSİYONU
-function googleIleGiris() {
-    const provider = new firebase.auth.GoogleAuthProvider();
-    auth.signInWithPopup(provider)
-        .then((result) => { console.log("Google ile giriş başarılı!"); })
-        .catch((error) => { document.getElementById('auth-hata').innerText = "Hata: " + firebaseHataCevir(error.code); });
-}
+// ═══════════════════════════════════════════════════════════════════════════
+// YILDIZ ÇİFTLİK YÖNETİM SİSTEMİ — v5
+// Hayvan Başı Dinamik Rasyon · Gerçek Kümülatif Yem Gideri · Tartım & FCR
+// İlaç Arınma Kilidi · Cari Takip · Offline SVG Grafikler · WhatsApp & PDF
+// ═══════════════════════════════════════════════════════════════════════════
+
 const auth = firebase.auth();
 let mevcutKullanici = null;
 let uygulamaYuklendiMi = false;
@@ -12,7 +11,28 @@ let bulutZamanlayici = null;
 
 const IZINLI_KEY_PREFIXLER = ['isletme_', 'aktifIsletmeId', 'isletmeListesi', 'favoriIsletmeId'];
 
-// GİRİŞ YAPMA FONKSİYONU
+// ─── BULUT SENKRONİZASYON GÖSTERGESİ ────────────────────────────────────────
+function syncDurumGuncelle(durum, metin) {
+    let dot = document.getElementById('syncDot');
+    let txt = document.getElementById('syncMetin');
+    if (!dot || !txt) return;
+    dot.className = 'sync-dot ' + durum;
+    txt.innerText = metin;
+}
+
+function saatStr() {
+    let d = new Date();
+    return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
+}
+
+// ─── AUTH İŞLEMLERİ ─────────────────────────────────────────────────────────
+function googleIleGiris() {
+    const provider = new firebase.auth.GoogleAuthProvider();
+    auth.signInWithPopup(provider)
+        .then(() => { console.log("Google ile giriş başarılı!"); })
+        .catch((error) => { document.getElementById('auth-hata').innerText = "Hata: " + firebaseHataCevir(error.code); });
+}
+
 function girisYap() {
     const email = document.getElementById('auth-email').value;
     const sifre = document.getElementById('auth-sifre').value;
@@ -21,7 +41,6 @@ function girisYap() {
         .catch(error => { document.getElementById('auth-hata').innerText = "Hata: " + firebaseHataCevir(error.code); });
 }
 
-// KAYIT OLMA FONKSİYONU
 function kayitOl() {
     const email = document.getElementById('auth-email').value;
     const sifre = document.getElementById('auth-sifre').value;
@@ -41,16 +60,17 @@ function gelistiriciGiris() {
     document.getElementById('auth-ekrani').style.display = 'none';
     document.getElementById('ana-uygulama').style.display = 'block';
     sessionStorage.setItem('bulutVerisiYuklendi', '1');
+    syncDurumGuncelle('local', 'Test Modu (Yerel)');
     if (!uygulamaYuklendiMi) { uygulamaBaslat(); uygulamaYuklendiMi = true; }
 }
 
 function firebaseHataCevir(kod) {
     const hatalar = {
-        'auth/user-not-found':         'Kullanıcı bulunamadı.',
-        'auth/wrong-password':         'Şifre hatalı.',
-        'auth/invalid-email':          'Geçersiz e-posta.',
-        'auth/email-already-in-use':   'Bu e-posta zaten kullanımda.',
-        'auth/weak-password':          'Şifre çok zayıf. (En az 6 karakter)',
+        'auth/user-not-found':       'Kullanıcı bulunamadı.',
+        'auth/wrong-password':       'Şifre hatalı.',
+        'auth/invalid-email':        'Geçersiz e-posta.',
+        'auth/email-already-in-use': 'Bu e-posta zaten kullanımda.',
+        'auth/weak-password':        'Şifre çok zayıf. (En az 6 karakter)',
     };
     return hatalar[kod] || ('Hata: ' + kod);
 }
@@ -64,34 +84,54 @@ auth.onAuthStateChanged((user) => {
         mevcutKullanici = user;
         document.getElementById('auth-ekrani').style.display = 'none';
         document.getElementById('ana-uygulama').style.display = 'block';
-        if (!sessionStorage.getItem('bulutVerisiYuklendi')) { verileriBuluttanCek(user.uid); }
-        else { if (!uygulamaYuklendiMi) { uygulamaBaslat(); uygulamaYuklendiMi = true; } }
+        if (!sessionStorage.getItem('bulutVerisiYuklendi')) {
+            syncDurumGuncelle('syncing', 'Buluttan yükleniyor...');
+            verileriBuluttanCek(user.uid);
+        } else {
+            syncDurumGuncelle('', 'Bulutla Eşitlendi · ' + saatStr());
+            if (!uygulamaYuklendiMi) { uygulamaBaslat(); uygulamaYuklendiMi = true; }
+        }
     } else {
         document.getElementById('auth-ekrani').style.display = 'flex';
         document.getElementById('ana-uygulama').style.display = 'none';
     }
 });
 
+// ─── TEMİZ ÇOKLU İŞLETME FİREBASE YEDEKLEME ─────────────────────────────────
 function bulutaYedekleZamanla() {
     if (!mevcutKullanici || mevcutKullanici.uid === "test_kullanici_123") return;
+    syncDurumGuncelle('syncing', 'Kaydediliyor...');
     clearTimeout(bulutZamanlayici);
     bulutZamanlayici = setTimeout(() => {
         verileriBulutaYedekle();
-    }, 2000);
+    }, 1800);
 }
 
 function verileriBulutaYedekle() {
     if (!mevcutKullanici || mevcutKullanici.uid === "test_kullanici_123") return;
-    const data = {};
+    const isletmeData = {};
     for (let i = 0; i < localStorage.length; i++) {
         const k = localStorage.key(i);
-        if (IZINLI_KEY_PREFIXLER.some(prefix => k.startsWith(prefix))) {
-            data[k] = localStorage.getItem(k);
+        if (k && k.startsWith(APP_PREFIX)) {
+            isletmeData[k] = localStorage.getItem(k);
         }
     }
-    database.ref('users/' + mevcutKullanici.uid + '/' + aktifIsletmeId)
-        .set(data)
-        .catch(err => console.error("Bulut yedekleme hatası:", err));
+    const metaData = {
+        isletmeListesi: localStorage.getItem('isletmeListesi') || JSON.stringify(isletmeler),
+        favoriIsletmeId: localStorage.getItem('favoriIsletmeId') || ''
+    };
+
+    Promise.all([
+        database.ref('users/' + mevcutKullanici.uid + '/isletmeler/' + aktifIsletmeId).set(isletmeData),
+        database.ref('users/' + mevcutKullanici.uid + '/meta').set(metaData)
+    ])
+    .then(() => {
+        syncDurumGuncelle('', 'Bulutla Eşitlendi · ' + saatStr());
+    })
+    .catch(err => {
+        console.error("Bulut yedekleme hatası:", err);
+        syncDurumGuncelle('error', 'Eşitleme Hatası');
+    });
 }
 
 function verileriBuluttanCek(uid) {
@@ -101,21 +141,33 @@ function verileriBuluttanCek(uid) {
         return;
     }
     let aktifId = localStorage.getItem('aktifIsletmeId') || '1';
-    database.ref('users/' + uid + '/' + aktifId).once('value')
-        .then((snapshot) => {
-            const data = snapshot.val();
-            if (data) {
-                Object.keys(data).forEach(key => {
-                    if (IZINLI_KEY_PREFIXLER.some(prefix => key.startsWith(prefix))) localStorage.setItem(key, data[key]);
-                });
-            }
-            sessionStorage.setItem('bulutVerisiYuklendi', '1');
-            location.reload();
-        })
-        .catch(err => {
-            sessionStorage.setItem('bulutVerisiYuklendi', '1');
-            if (!uygulamaYuklendiMi) { uygulamaBaslat(); uygulamaYuklendiMi = true; }
-        });
+
+    Promise.all([
+        database.ref('users/' + uid + '/meta').once('value'),
+        database.ref('users/' + uid + '/isletmeler/' + aktifId).once('value'),
+        database.ref('users/' + uid + '/' + aktifId).once('value') // Eski sürümden geçiş uyumluluğu
+    ])
+    .then(([metaSnap, yeniSnap, eskiSnap]) => {
+        const meta = metaSnap.val();
+        if (meta) {
+            if (meta.isletmeListesi) localStorage.setItem('isletmeListesi', meta.isletmeListesi);
+            if (meta.favoriIsletmeId) localStorage.setItem('favoriIsletmeId', meta.favoriIsletmeId);
+        }
+        const data = yeniSnap.val() || eskiSnap.val();
+        if (data) {
+            Object.keys(data).forEach(key => {
+                if (IZINLI_KEY_PREFIXLER.some(prefix => key.startsWith(prefix))) {
+                    localStorage.setItem(key, data[key]);
+                }
+            });
+        }
+        sessionStorage.setItem('bulutVerisiYuklendi', '1');
+        location.reload();
+    })
+    .catch(() => {
+        sessionStorage.setItem('bulutVerisiYuklendi', '1');
+        if (!uygulamaYuklendiMi) { uygulamaBaslat(); uygulamaYuklendiMi = true; }
+    });
 }
 
 function escapeHTML(str) {
@@ -127,6 +179,7 @@ function paraFormat(num) {
     return (Number(num) || 0).toLocaleString('tr-TR', { maximumFractionDigits: 0 });
 }
 
+// ─── İŞLETME YÖNETİMİ ───────────────────────────────────────────────────────
 let isletmeler = JSON.parse(localStorage.getItem('isletmeListesi')) || [{id: '1', ad: 'Ana Çiftliğim'}];
 if (!sessionStorage.getItem('uygulamaBasladi')) {
     let favId = localStorage.getItem('favoriIsletmeId');
@@ -145,12 +198,130 @@ if (!aktifIsletme) {
 let APP_PREFIX = 'isletme_' + aktifIsletmeId + '_';
 let patokSayisi = 0;
 
-const KAYIT_ALANLARI  = ['fiyatArpa','arpaTorbaKg','fiyatMisir','fiyatYem','fiyatSoya','fiyatBugday','fiyatKatki','fiyatSaman','guncelEtFiyati'];
-const PATOK_ALANLARI  = ['sayi','kg','hedef','artis','yemProtein','yemEnerji','arpa','misir','yem','soya','bugday','katki','saman','alisFiyati','alisKg','alisTarihi','karkasRandiman','fire','aylikArtis', 'aktif'];
-const PATOK_YEM_ALANLARI = ['arpa','misir','yem','soya','bugday','katki','saman'];
-const STOK_ALANLARI   = ['stokArpa','stokMisir','stokYem','stokSoya','stokBugday','stokKatki','stokSaman'];
+// ─── DİNAMİK YEM LİSTESİ ────────────────────────────────────────────────────
+const VARSAYILAN_YEMLER = [
+    { id: 'arpa',   ad: 'Arpa Ezme',      tip: 'kesif', fiyat: 9.5,  hp: 11.0, me: 2.80, km: 88, sabit: true },
+    { id: 'misir',  ad: 'Mısır Flake',    tip: 'kesif', fiyat: 11.0, hp: 8.5,  me: 3.10, km: 88, sabit: true },
+    { id: 'yem',    ad: 'Fabrika Yemi',   tip: 'kesif', fiyat: 12.5, hp: 14.0, me: 2.65, km: 88, sabit: true },
+    { id: 'soya',   ad: 'Soya Küspesi',   tip: 'kesif', fiyat: 22.0, hp: 44.0, me: 2.80, km: 89, sabit: true },
+    { id: 'bugday', ad: 'Buğday',         tip: 'kesif', fiyat: 10.5, hp: 12.5, me: 3.05, km: 88, sabit: true },
+    { id: 'katki',  ad: 'Katkı / Soda',   tip: 'katki', fiyat: 25.0, hp: 0.0,  me: 0.00, km: 98, sabit: true },
+    { id: 'saman',  ad: 'Saman',          tip: 'kaba',  fiyat: 3.5,  hp: 3.5,  me: 1.40, km: 90, sabit: true }
+];
+
+let yemListesi = [];
+
+function yemListesiniYukle() {
+    let kayitli = localStorage.getItem(APP_PREFIX + 'dinamikYemler');
+    if (kayitli) {
+        try {
+            yemListesi = JSON.parse(kayitli);
+            if (!Array.isArray(yemListesi) || yemListesi.length === 0) yemListesi = JSON.parse(JSON.stringify(VARSAYILAN_YEMLER));
+        } catch(e) {
+            yemListesi = JSON.parse(JSON.stringify(VARSAYILAN_YEMLER));
+        }
+    } else {
+        yemListesi = JSON.parse(JSON.stringify(VARSAYILAN_YEMLER));
+        // Eski sürümden kalan birim fiyatları varsa aktar
+        let eskiArpa = parseFloat(localStorage.getItem(APP_PREFIX + 'fiyatArpa'));
+        let eskiMisir = parseFloat(localStorage.getItem(APP_PREFIX + 'fiyatMisir'));
+        let eskiYem = parseFloat(localStorage.getItem(APP_PREFIX + 'fiyatYem'));
+        let eskiSoya = parseFloat(localStorage.getItem(APP_PREFIX + 'fiyatSoya'));
+        let eskiBugday = parseFloat(localStorage.getItem(APP_PREFIX + 'fiyatBugday'));
+        let eskiKatki = parseFloat(localStorage.getItem(APP_PREFIX + 'fiyatKatki'));
+        let eskiSaman = parseFloat(localStorage.getItem(APP_PREFIX + 'fiyatSaman'));
+
+        yemListesi.forEach(y => {
+            if (y.id === 'arpa' && eskiArpa > 0) y.fiyat = eskiArpa;
+            if (y.id === 'misir' && eskiMisir > 0) y.fiyat = parseFloat((eskiMisir / 40).toFixed(2));
+            if (y.id === 'yem' && eskiYem > 0) y.fiyat = parseFloat((eskiYem / 50).toFixed(2));
+            if (y.id === 'soya' && eskiSoya > 0) y.fiyat = eskiSoya;
+            if (y.id === 'bugday' && eskiBugday > 0) y.fiyat = eskiBugday;
+            if (y.id === 'katki' && eskiKatki > 0) y.fiyat = eskiKatki;
+            if (y.id === 'saman' && eskiSaman > 0) y.fiyat = eskiSaman;
+        });
+        localStorage.setItem(APP_PREFIX + 'dinamikYemler', JSON.stringify(yemListesi));
+    }
+}
+
+function yemFiyatAlaniniCiz() {
+    let alan = document.getElementById('dinamikYemFiyatAlani');
+    if (!alan) return;
+    alan.innerHTML = '';
+    yemListesi.forEach(y => {
+        let tipClass = y.tip === 'kaba' ? 'yem-tip-kaba' : (y.tip === 'katki' ? 'yem-tip-katki' : '');
+        let tipAd = y.tip === 'kaba' ? 'Kaba' : (y.tip === 'katki' ? 'Katkı' : 'Kesif');
+        let kart = document.createElement('div');
+        kart.className = 'yem-kart-mini';
+        kart.innerHTML = `
+            <div class="yem-kart-baslik">
+                <span style="font-size:12px; font-weight:700; color:var(--text);">${escapeHTML(y.ad)}</span>
+                <div style="display:flex; align-items:center; gap:3px;">
+                    <span class="yem-tip-badge ${tipClass}">${tipAd}</span>
+                    ${!y.sabit ? `<button type="button" class="yem-sil-x" onclick="ozelYemSil('${escapeHTML(y.id)}')" title="Yemi Sil">×</button>` : ''}
+                </div>
+            </div>
+            <input type="number" step="0.05" id="yemFiyat_${escapeHTML(y.id)}" value="${y.fiyat}" placeholder="TL/kg" oninput="yemFiyatDegisti('${escapeHTML(y.id)}', this.value)">
+            <div style="font-size:10px; color:var(--text-soft); margin-top:4px;">HP %${y.hp} · ME ${y.me} · KM %${y.km}</div>
+        `;
+        alan.appendChild(kart);
+    });
+}
+
+function yemFiyatDegisti(yemId, val) {
+    let y = yemListesi.find(item => item.id === yemId);
+    if (y) {
+        y.fiyat = parseFloat(val) || 0;
+        localStorage.setItem(APP_PREFIX + 'dinamikYemler', JSON.stringify(yemListesi));
+        hesapla();
+    }
+}
+
+function yeniYemModalAc() {
+    document.getElementById('yemModal_ad').value = '';
+    document.getElementById('yemModal_fiyat').value = '';
+    document.getElementById('yemModal_tip').value = 'kesif';
+    document.getElementById('yemModal_hp').value = '10';
+    document.getElementById('yemModal_me').value = '2.5';
+    document.getElementById('yemModal_km').value = '88';
+    document.getElementById('yemModal').style.display = 'flex';
+}
+
+function yeniYemKaydet() {
+    let ad = document.getElementById('yemModal_ad').value.trim();
+    let tip = document.getElementById('yemModal_tip').value;
+    let fiyat = parseFloat(document.getElementById('yemModal_fiyat').value) || 0;
+    let hp = parseFloat(document.getElementById('yemModal_hp').value) || 0;
+    let me = parseFloat(document.getElementById('yemModal_me').value) || 0;
+    let km = parseFloat(document.getElementById('yemModal_km').value) || 88;
+    if (!ad) { alert("Lütfen yem adını giriniz."); return; }
+
+    let yeniId = 'yem_' + Date.now();
+    yemListesi.push({ id: yeniId, ad, tip, fiyat, hp, me, km, sabit: false });
+    localStorage.setItem(APP_PREFIX + 'dinamikYemler', JSON.stringify(yemListesi));
+    document.getElementById('yemModal').style.display = 'none';
+
+    yemFiyatAlaniniCiz();
+    tumPatokYemGirdileriniYenile();
+    stokGirdiAlaniniCiz();
+    hesapla();
+    bulutaYedekleZamanla();
+}
+
+function ozelYemSil(yemId) {
+    if (!confirm("Bu özel yem kalemini silmek istediğinize emin misiniz?")) return;
+    yemListesi = yemListesi.filter(y => y.id !== yemId);
+    localStorage.setItem(APP_PREFIX + 'dinamikYemler', JSON.stringify(yemListesi));
+    yemFiyatAlaniniCiz();
+    tumPatokYemGirdileriniYenile();
+    stokGirdiAlaniniCiz();
+    hesapla();
+    bulutaYedekleZamanla();
+}
+
+const PATOK_TEMEL_ALANLARI = ['sayi','kg','hedef','artis','alisFiyati','alisKg','alisTarihi','karkasRandiman','fire','aylikArtis','aktif','birikmisYem'];
 const DAMIZLIK_KAYIT_ALANLARI = ['fiyatSutYemi', 'fiyatSilaj', 'fiyatYonca', 'fiyatArpaDamizlik', 'fiyatSamanDamizlik', 'd_sayi', 'd_ortSut', 'd_sutYemi', 'd_silaj', 'd_yonca', 'd_arpa', 'd_saman', 'sutMandiraFiyat', 'sutPerakendeFiyat'];
-const ATLANACAK_ALANLAR = ['saglikTarih','saglikIlac','saglikDoz','saglikPatokSec','inekKupe','inekLaktasyon','inekSut','inekDurum','tohumTarihi','spermaKodu','tohumlamaInekSec', 'giderTarih', 'giderKategori', 'giderAciklama', 'giderTutar', 'sutSatisTarih', 'sutSatisToplam', 'sutMandiraLt', 'sutPerakendeLt'];
+const ATLANACAK_ALANLAR = ['saglikTarih','saglikIlac','saglikDoz','saglikPatokSec','saglikArinma','inekKupe','inekLaktasyon','inekSut','inekDurum','tohumTarihi','spermaKodu','tohumlamaInekSec', 'giderTarih', 'giderKategori', 'giderAciklama', 'giderTutar', 'sutSatisTarih', 'sutSatisToplam', 'sutMandiraLt', 'sutPerakendeLt', 'cariKisi', 'cariTur', 'cariTutar', 'cariVade', 'cariAciklama', 'grafikPatokSec'];
 
 function isletmeDropdownDoldur() {
     let select = document.getElementById('isletmeSecici');
@@ -164,7 +335,12 @@ function isletmeDropdownDoldur() {
     });
 }
 
-function isletmeDegistir(id) { localStorage.setItem('aktifIsletmeId', id); location.reload(); }
+function isletmeDegistir(id) {
+    localStorage.setItem('aktifIsletmeId', id);
+    sessionStorage.removeItem('bulutVerisiYuklendi');
+    location.reload();
+}
+
 function yeniIsletmeEkle() {
     let ad = prompt("Yeni işletmenin adını giriniz:");
     if (!ad) return;
@@ -172,8 +348,10 @@ function yeniIsletmeEkle() {
     isletmeler.push({id: yeniId, ad: ad.trim()});
     localStorage.setItem('isletmeListesi', JSON.stringify(isletmeler));
     localStorage.setItem('aktifIsletmeId', yeniId);
+    verileriBulutaYedekle();
     location.reload();
 }
+
 function isletmeSil() {
     if (isletmeler.length <= 1) { alert("Tek kalan ana işletmeyi silemezsiniz!"); return; }
     if (confirm(aktifIsletme.ad + " işletmesini silmek istediğinize emin misiniz? Bütün verileri kalıcı olarak silinecek!")) {
@@ -185,6 +363,7 @@ function isletmeSil() {
         location.reload();
     }
 }
+
 function favoriIsletmeKaydet() {
     localStorage.setItem('favoriIsletmeId', aktifIsletmeId);
     alert(aktifIsletme.ad + " işletmesi artık uygulamayı açtığınızda ilk olarak yüklenecek!");
@@ -242,10 +421,8 @@ function sekmeDegistir(sekmeId, btnElement) {
     document.querySelectorAll('#besiModulu .sekme-btn').forEach(el => el.classList.remove('aktif'));
     document.getElementById(sekmeId).classList.add('aktif-sekme');
     btnElement.classList.add('aktif');
-    if (sekmeId === 'stokSekmesi') {
-        document.getElementById('arpaTorbaKg_stok').value = document.getElementById('arpaTorbaKg').value || 43;
-        stokGoster();
-    }
+    if (sekmeId === 'stokSekmesi') stokGoster();
+    if (sekmeId === 'grafikSekmesi') grafikleriCiz();
 }
 
 function sekmeDegistirDamizlik(sekmeId, btnElement) {
@@ -255,23 +432,32 @@ function sekmeDegistirDamizlik(sekmeId, btnElement) {
     btnElement.classList.add('aktif');
 }
 
+function patokMiniSekmeDegistir(pId, tabAdi, btnEl) {
+    let card = document.getElementById('patok_' + pId);
+    if (!card) return;
+    card.querySelectorAll('.patok-tab-panel').forEach(el => el.classList.remove('aktif'));
+    card.querySelectorAll('.patok-mini-btn').forEach(el => el.classList.remove('aktif'));
+    let panel = document.getElementById('p' + pId + '_tab_' + tabAdi);
+    if (panel) panel.classList.add('aktif');
+    if (btnEl) btnEl.classList.add('aktif');
+    if (tabAdi === 'tartim') tartimListele(pId);
+}
+
 document.addEventListener('input', function(e) {
     if (e.target.tagName.toLowerCase() === 'input' || e.target.tagName.toLowerCase() === 'select') {
-        if (!ATLANACAK_ALANLAR.includes(e.target.id) && !e.target.id.startsWith('kesimModal') && !e.target.id.startsWith('hareketModal')) {
+        let id = e.target.id || '';
+        if (!ATLANACAK_ALANLAR.includes(id) && !id.startsWith('kesimModal') && !id.startsWith('hareketModal') && !id.startsWith('yemModal') && !id.startsWith('tartim_') && !id.startsWith('yemFiyat_') && !id.startsWith('stok_')) {
             hesapla();
             damizlikRasyonHesapla();
-            let stokSekme = document.getElementById('stokSekmesi');
-            if (stokSekme && stokSekme.classList.contains('aktif-sekme')) stokGoster();
         }
     }
 });
 
 document.addEventListener('change', function(e) {
     if (e.target.tagName.toLowerCase() === 'input' && e.target.type === 'checkbox') {
-        if (!e.target.id.startsWith('kesimModal') && !e.target.id.startsWith('hareketModal')) {
+        let id = e.target.id || '';
+        if (!id.startsWith('kesimModal') && !id.startsWith('hareketModal')) {
             hesapla();
-            let stokSekme = document.getElementById('stokSekmesi');
-            if (stokSekme && stokSekme.classList.contains('aktif-sekme')) stokGoster();
         }
     }
 });
@@ -295,26 +481,31 @@ window.onload = function() {
 
 function uygulamaBaslat() {
     isletmeDropdownDoldur();
-    sayaclariCalistir();
+    yemListesiniYukle();
+    yemFiyatAlaniniCiz();
 
     let sonModul = localStorage.getItem('sonKullanilanModul') || 'besiModulu';
     let modulBtn = document.getElementById('btn-' + sonModul);
     if (modulBtn) modulDegistir(sonModul, modulBtn);
 
+    let etVal = localStorage.getItem(APP_PREFIX + 'guncelEtFiyati');
+    if (etVal !== null && document.getElementById('guncelEtFiyati')) document.getElementById('guncelEtFiyati').value = etVal;
+
+    let genelGiderEl = document.getElementById('genelGiderDahilEt');
+    if (genelGiderEl) genelGiderEl.checked = (localStorage.getItem(APP_PREFIX + 'genelGiderDahilEt') === 'true');
+
+    DAMIZLIK_KAYIT_ALANLARI.forEach(id => {
+        let val = localStorage.getItem(APP_PREFIX + id);
+        if (val !== null && document.getElementById(id)) document.getElementById(id).value = val;
+    });
+
     let kayitliPatokSayisi = localStorage.getItem(APP_PREFIX + 'patokSayisi');
     let adet = kayitliPatokSayisi ? parseInt(kayitliPatokSayisi) : 1;
     for (let i = 1; i <= adet; i++) { patokEkle(false); }
 
-    KAYIT_ALANLARI.forEach(id => { let val = localStorage.getItem(APP_PREFIX + id); if (val !== null && document.getElementById(id)) document.getElementById(id).value = val; });
-    DAMIZLIK_KAYIT_ALANLARI.forEach(id => { let val = localStorage.getItem(APP_PREFIX + id); if (val !== null && document.getElementById(id)) document.getElementById(id).value = val; });
-
-    let genelGiderEl = document.getElementById('genelGiderDahilEt');
-    if (genelGiderEl) {
-        genelGiderEl.checked = (localStorage.getItem(APP_PREFIX + 'genelGiderDahilEt') === 'true');
-    }
-
+    // Patok temel alanlarını ve hayvan başı yemlerini yükle
     for (let i = 1; i <= patokSayisi; i++) {
-        PATOK_ALANLARI.forEach(alan => {
+        PATOK_TEMEL_ALANLARI.forEach(alan => {
             let el = document.getElementById('p' + i + '_' + alan);
             if (!el) return;
             let val = localStorage.getItem(APP_PREFIX + 'p' + i + '_' + alan);
@@ -323,25 +514,34 @@ function uygulamaBaslat() {
                 else el.value = val;
             }
         });
+        yemListesi.forEach(y => {
+            let el = document.getElementById('p' + i + '_hb_' + y.id);
+            if (!el) return;
+            let val = localStorage.getItem(APP_PREFIX + 'p' + i + '_hb_' + y.id);
+            if (val !== null) {
+                el.value = val;
+            } else {
+                // Eski sürüm patok toplamından hayvan başına geçiş
+                let eskiTop = parseFloat(localStorage.getItem(APP_PREFIX + 'p' + i + '_' + y.id));
+                let pSayi = parseFloat(localStorage.getItem(APP_PREFIX + 'p' + i + '_sayi')) || 0;
+                if (eskiTop > 0 && pSayi > 0) {
+                    el.value = (eskiTop / pSayi).toFixed(2);
+                }
+            }
+        });
     }
 
-    let arpaBirim = localStorage.getItem(APP_PREFIX + 'stokArpaBirim');
-    if (arpaBirim) document.getElementById('stokArpaBirim').value = arpaBirim;
-    STOK_ALANLARI.forEach(id => { let val = localStorage.getItem(APP_PREFIX + id); if (val !== null && document.getElementById(id)) document.getElementById(id).value = val; });
+    stokGirdiAlaniniCiz();
 
     let bugunFormat = new Date().toISOString().split('T')[0];
-    if (document.getElementById('saglikTarih')) document.getElementById('saglikTarih').value = bugunFormat;
-    if (document.getElementById('giderTarih')) document.getElementById('giderTarih').value = bugunFormat;
-    if (document.getElementById('sutSatisTarih')) document.getElementById('sutSatisTarih').value = bugunFormat;
-    if (document.getElementById('kesimModal_tarih')) document.getElementById('kesimModal_tarih').value = bugunFormat;
-    if (document.getElementById('hareketModal_tarih')) document.getElementById('hareketModal_tarih').value = bugunFormat;
+    ['saglikTarih', 'giderTarih', 'sutSatisTarih', 'kesimModal_tarih', 'hareketModal_tarih', 'cariVade'].forEach(id => {
+        if (document.getElementById(id)) document.getElementById(id).value = bugunFormat;
+    });
 
     let hareketSayiEl = document.getElementById('hareketModal_sayi');
-    if (hareketSayiEl) {
-        hareketSayiEl.addEventListener('input', hareketKayipGuncelle);
-    }
+    if (hareketSayiEl) hareketSayiEl.addEventListener('input', hareketKayipGuncelle);
 
-    stokOtomatikDus();
+    gunlukOtomatikGuncelle();
     hesapla();
     damizlikRasyonHesapla();
     stokGoster();
@@ -351,180 +551,225 @@ function uygulamaBaslat() {
     tohumlamaInekDoldur();
     tohumlamaListele();
     giderListele();
+    cariListele();
     sutSatisListele();
     kesimListele();
     zayiatListele();
 }
 
 function tumAlanlarıKaydet() {
-    KAYIT_ALANLARI.forEach(id => {
-        let el = document.getElementById(id);
-        if (el) localStorage.setItem(APP_PREFIX + id, el.value);
-    });
+    let etEl = document.getElementById('guncelEtFiyati');
+    if (etEl) localStorage.setItem(APP_PREFIX + 'guncelEtFiyati', etEl.value);
+
+    let genelGiderEl = document.getElementById('genelGiderDahilEt');
+    if (genelGiderEl) localStorage.setItem(APP_PREFIX + 'genelGiderDahilEt', genelGiderEl.checked);
+
     DAMIZLIK_KAYIT_ALANLARI.forEach(id => {
         let el = document.getElementById(id);
         if (el) localStorage.setItem(APP_PREFIX + id, el.value);
     });
-    let genelGiderEl = document.getElementById('genelGiderDahilEt');
-    if (genelGiderEl) {
-        localStorage.setItem(APP_PREFIX + 'genelGiderDahilEt', genelGiderEl.checked);
-    }
+
     for (let i = 1; i <= patokSayisi; i++) {
-        PATOK_ALANLARI.forEach(alan => {
+        PATOK_TEMEL_ALANLARI.forEach(alan => {
             let el = document.getElementById('p' + i + '_' + alan);
             if (el) {
                 if (el.type === 'checkbox') localStorage.setItem(APP_PREFIX + 'p' + i + '_' + alan, el.checked);
                 else localStorage.setItem(APP_PREFIX + 'p' + i + '_' + alan, el.value);
             }
         });
+        yemListesi.forEach(y => {
+            let el = document.getElementById('p' + i + '_hb_' + y.id);
+            if (el) localStorage.setItem(APP_PREFIX + 'p' + i + '_hb_' + y.id, el.value);
+        });
     }
     bulutaYedekleZamanla();
 }
 
-// ─── OTOMATİK STOK DÜŞME VE KİLO ALIMI ───────────────────────────────────
-function stokOtomatikDus() {
+// ─── GÜNLÜK OTOMATİK STOK DÜŞÜMÜ + KÜMÜLATİF GERÇEK YEM GİDERİ + KİLO ───────
+function gunlukOtomatikGuncelle() {
     let bugun = new Date();
     bugun.setHours(0, 0, 0, 0);
     let bugunTarih = bugun.getTime();
-    let sonTarih   = localStorage.getItem(APP_PREFIX + 'stokTarih');
+    let sonTarih = localStorage.getItem(APP_PREFIX + 'sonGunlukIslemTarih') || localStorage.getItem(APP_PREFIX + 'stokTarih');
 
     if (sonTarih) {
         sonTarih = parseInt(sonTarih);
         if (bugunTarih > sonTarih) {
             let gunFarki = Math.floor((bugunTarih - sonTarih) / (1000 * 60 * 60 * 24));
 
-            let gArpa   = parseFloat(localStorage.getItem(APP_PREFIX + 'tuketim_arpa'))   || 0;
-            let gMisir  = parseFloat(localStorage.getItem(APP_PREFIX + 'tuketim_misir'))  || 0;
-            let gYem    = parseFloat(localStorage.getItem(APP_PREFIX + 'tuketim_yem'))    || 0;
-            let gSoya   = parseFloat(localStorage.getItem(APP_PREFIX + 'tuketim_soya'))   || 0;
-            let gBugday = parseFloat(localStorage.getItem(APP_PREFIX + 'tuketim_bugday')) || 0;
-            let gKatki  = parseFloat(localStorage.getItem(APP_PREFIX + 'tuketim_katki'))  || 0;
-            let gSaman  = parseFloat(localStorage.getItem(APP_PREFIX + 'tuketim_saman'))  || 0;
-
-            let arpaBirim   = localStorage.getItem(APP_PREFIX + 'stokArpaBirim') || 'kg';
-            let sArpa       = parseFloat(localStorage.getItem(APP_PREFIX + 'stokArpa'))   || 0;
-            let sMisir      = parseFloat(localStorage.getItem(APP_PREFIX + 'stokMisir'))  || 0;
-            let sYem        = parseFloat(localStorage.getItem(APP_PREFIX + 'stokYem'))    || 0;
-            let sSoya       = parseFloat(localStorage.getItem(APP_PREFIX + 'stokSoya'))   || 0;
-            let sBugday     = parseFloat(localStorage.getItem(APP_PREFIX + 'stokBugday')) || 0;
-            let sKatki      = parseFloat(localStorage.getItem(APP_PREFIX + 'stokKatki'))  || 0;
-            let sSaman      = parseFloat(localStorage.getItem(APP_PREFIX + 'stokSaman'))  || 0;
-            let arpaTorbaKg = parseFloat(localStorage.getItem(APP_PREFIX + 'arpaTorbaKg')) || 43;
-
-            let arpaKgOlarak = (arpaBirim === 'torba') ? (sArpa * arpaTorbaKg) : sArpa;
-            arpaKgOlarak = Math.max(0, arpaKgOlarak - (gArpa * gunFarki));
-            sMisir  = Math.max(0, sMisir  - (gMisir  * gunFarki));
-            sYem    = Math.max(0, sYem    - (gYem    * gunFarki));
-            sSoya   = Math.max(0, sSoya   - (gSoya   * gunFarki));
-            sBugday = Math.max(0, sBugday - (gBugday * gunFarki));
-            sKatki  = Math.max(0, sKatki  - (gKatki  * gunFarki));
-            sSaman  = Math.max(0, sSaman  - (gSaman  * gunFarki));
-            sArpa   = (arpaBirim === 'torba') ? (arpaKgOlarak / arpaTorbaKg) : arpaKgOlarak;
-
-            let yeniStoklar = {
-                stokArpa: sArpa.toFixed(1),
-                stokMisir: sMisir.toFixed(1),
-                stokYem: sYem.toFixed(1),
-                stokSoya: sSoya.toFixed(1),
-                stokBugday: sBugday.toFixed(1),
-                stokKatki: sKatki.toFixed(1),
-                stokSaman: sSaman.toFixed(1)
-            };
-            Object.keys(yeniStoklar).forEach(key => {
-                localStorage.setItem(APP_PREFIX + key, yeniStoklar[key]);
-                let el = document.getElementById(key);
-                if (el) el.value = yeniStoklar[key];
+            // 1) Dinamik stoklardan düş
+            yemListesi.forEach(y => {
+                let gunlukTuketim = parseFloat(localStorage.getItem(APP_PREFIX + 'tuketim_' + y.id)) || 0;
+                let mevcutStok = parseFloat(localStorage.getItem(APP_PREFIX + 'stok_' + y.id)) || 0;
+                if (mevcutStok > 0 && gunlukTuketim > 0) {
+                    let yeniStok = Math.max(0, mevcutStok - (gunlukTuketim * gunFarki));
+                    localStorage.setItem(APP_PREFIX + 'stok_' + y.id, yeniStok.toFixed(1));
+                    let el = document.getElementById('stok_' + y.id);
+                    if (el) el.value = yeniStok.toFixed(1);
+                }
             });
 
-            let pSayisi = parseInt(localStorage.getItem(APP_PREFIX + 'patokSayisi')) || 1;
-            for (let i = 1; i <= pSayisi; i++) {
-                let aktifDurum = localStorage.getItem(APP_PREFIX + 'p' + i + '_aktif');
-                if (aktifDurum !== null && aktifDurum !== 'true') continue;
+            // 2) Aktif patokların kilosunu ve GERÇEK KÜMÜLATİF YEM MALİYETİNİ güncelle
+            for (let i = 1; i <= patokSayisi; i++) {
+                let aktifEl = document.getElementById('p' + i + '_aktif');
+                if (aktifEl && !aktifEl.checked) continue;
 
-                let mevcutKg   = parseFloat(localStorage.getItem(APP_PREFIX + 'p' + i + '_kg'))    || 0;
-                let patokArtis = parseFloat(localStorage.getItem(APP_PREFIX + 'p' + i + '_artis')) || 1.35;
-                if (mevcutKg > 0) {
-                    let yeniKg = mevcutKg + (patokArtis * gunFarki);
+                let kgEl = document.getElementById('p' + i + '_kg');
+                let mevcutKg = parseFloat(kgEl ? kgEl.value : 0) || 0;
+                let artis = parseFloat(document.getElementById('p' + i + '_artis').value) || 1.35;
+                if (mevcutKg > 0 && kgEl) {
+                    let yeniKg = mevcutKg + (artis * gunFarki);
+                    kgEl.value = yeniKg.toFixed(1);
                     localStorage.setItem(APP_PREFIX + 'p' + i + '_kg', yeniKg.toFixed(1));
-                    let kgInput = document.getElementById('p' + i + '_kg');
-                    if (kgInput) kgInput.value = yeniKg.toFixed(1);
+                }
+
+                // O günün gerçek hayvan başı günlük yem maliyetini kümülatif ekle
+                let gunlukHbMaliyet = 0;
+                yemListesi.forEach(y => {
+                    let hbKg = parseFloat(document.getElementById('p' + i + '_hb_' + y.id)?.value) || 0;
+                    gunlukHbMaliyet += (hbKg * y.fiyat);
+                });
+                let birikmisEl = document.getElementById('p' + i + '_birikmisYem');
+                if (birikmisEl && gunlukHbMaliyet > 0) {
+                    let mevcutBirikmis = parseFloat(birikmisEl.value) || 0;
+                    let yeniBirikmis = mevcutBirikmis + (gunlukHbMaliyet * gunFarki);
+                    birikmisEl.value = yeniBirikmis.toFixed(2);
+                    localStorage.setItem(APP_PREFIX + 'p' + i + '_birikmisYem', yeniBirikmis.toFixed(2));
                 }
             }
         }
     }
-    localStorage.setItem(APP_PREFIX + 'stokTarih', bugunTarih);
+    localStorage.setItem(APP_PREFIX + 'sonGunlukIslemTarih', bugunTarih);
 }
 
-// ─── PATOK EKLE / SİL ────────────────────────────────────────────────────
+// ─── PATOK EKLE / SİL / YEM GİRDİLERİNİ ÇİZ ─────────────────────────────────
+function patokYemGirdiHTML(pId) {
+    return yemListesi.map(y => {
+        let kayitliVal = localStorage.getItem(APP_PREFIX + 'p' + pId + '_hb_' + y.id) || '';
+        return `<div><label class="kucuk-label">${escapeHTML(y.ad)} (kg/baş)</label><input type="number" id="p${pId}_hb_${escapeHTML(y.id)}" step="0.05" value="${escapeHTML(kayitliVal)}" placeholder="0"></div>`;
+    }).join('');
+}
+
+function tumPatokYemGirdileriniYenile() {
+    for (let i = 1; i <= patokSayisi; i++) {
+        let alan = document.getElementById('p' + i + '_yemGrid');
+        if (alan) alan.innerHTML = patokYemGirdiHTML(i);
+    }
+}
+
 function patokEkle(kaydet = true) {
     patokSayisi++;
+    let pId = patokSayisi;
+    let bugunFormat = new Date().toISOString().split('T')[0];
 
     let rContainer = document.getElementById('patoklar');
     let yPatok = document.createElement('div');
     yPatok.className = 'patok-card';
-    yPatok.id = 'patok_' + patokSayisi;
+    yPatok.id = 'patok_' + pId;
     yPatok.innerHTML = `
         <h3>
-            <span>Patok ${patokSayisi} · Rasyon</span>
+            <span>Patok ${pId}</span>
             <label class="aktif-rozet">
-                <input type="checkbox" id="p${patokSayisi}_aktif" checked>
+                <input type="checkbox" id="p${pId}_aktif" checked>
                 Aktif
             </label>
         </h3>
-        <div class="dortlu-grup">
-            <div class="form-group"><label>Hayvan Sayısı</label><input type="number" id="p${patokSayisi}_sayi"></div>
-            <div class="form-group"><label>Canlı Kg</label><input type="number" id="p${patokSayisi}_kg" placeholder="Örn: 350"></div>
-            <div class="form-group"><label>Hedef Kg</label><input type="number" id="p${patokSayisi}_hedef" placeholder="Örn: 600"></div>
-            <div class="form-group"><label>Günlük Artış (kg)</label><input type="number" id="p${patokSayisi}_artis" placeholder="Örn: 1.35" step="0.01"></div>
+
+        <div id="uyari_ust_p${pId}"></div>
+
+        <div class="patok-mini-tabs">
+            <button type="button" class="patok-mini-btn aktif" onclick="patokMiniSekmeDegistir(${pId}, 'rasyon', this)">Rasyon</button>
+            <button type="button" class="patok-mini-btn" onclick="patokMiniSekmeDegistir(${pId}, 'finans', this)">Finans & Maliyet</button>
+            <button type="button" class="patok-mini-btn" onclick="patokMiniSekmeDegistir(${pId}, 'tartim', this)">Tartım & FCR</button>
         </div>
-        <div class="ikili-grup">
-            <div class="form-group"><label>Yem Proteini (%)</label><input type="number" id="p${patokSayisi}_yemProtein" placeholder="Örn: 14" step="0.1"></div>
-            <div class="form-group"><label>Yem Enerjisi (ME)</label><input type="number" id="p${patokSayisi}_yemEnerji" placeholder="Örn: 2.6" step="0.1"></div>
+
+        <!-- MİNİ SEKME 1: RASYON (HAYVAN BAŞI) -->
+        <div id="p${pId}_tab_rasyon" class="patok-tab-panel aktif">
+            <div class="dortlu-grup">
+                <div class="form-group"><label>Hayvan Sayısı</label><input type="number" id="p${pId}_sayi" placeholder="Örn: 30"></div>
+                <div class="form-group"><label>Mevcut Canlı Kg</label><input type="number" id="p${pId}_kg" placeholder="Örn: 360"></div>
+                <div class="form-group"><label>Hedef Kesim Kg</label><input type="number" id="p${pId}_hedef" placeholder="Örn: 600"></div>
+                <div class="form-group"><label>Günlük Artış (kg)</label><input type="number" id="p${pId}_artis" placeholder="Örn: 1.35" step="0.01"></div>
+            </div>
+            <div style="font-size:11px; font-weight:700; color:var(--text-muted); text-transform:uppercase; margin:8px 0 6px;">Günlük Hayvan Başı Rasyon (kg / baş)</div>
+            <div id="p${pId}_yemGrid" class="grid-5">
+                ${patokYemGirdiHTML(pId)}
+            </div>
+            <div id="sonuc_p${pId}" class="patok-ic-sonuc" style="display:none;"></div>
         </div>
-        <div class="grid-5">
-            <div><label class="kucuk-label">Arpa (kg)</label><input type="number" id="p${patokSayisi}_arpa" step="0.1"></div>
-            <div><label class="kucuk-label">Mısır (kg)</label><input type="number" id="p${patokSayisi}_misir" step="0.1"></div>
-            <div><label class="kucuk-label">Yem (kg)</label><input type="number" id="p${patokSayisi}_yem" step="0.1"></div>
-            <div><label class="kucuk-label">Soya (kg)</label><input type="number" id="p${patokSayisi}_soya" step="0.1"></div>
-            <div><label class="kucuk-label">Buğday (kg)</label><input type="number" id="p${patokSayisi}_bugday" step="0.1"></div>
-            <div><label class="kucuk-label">Katkı/Soda</label><input type="number" id="p${patokSayisi}_katki" step="0.1"></div>
-            <div><label class="kucuk-label">Saman (kg)</label><input type="number" id="p${patokSayisi}_saman" step="0.1"></div>
+
+        <!-- MİNİ SEKME 2: FİNANS & KÜMÜLATİF MALİYET -->
+        <div id="p${pId}_tab_finans" class="patok-tab-panel">
+            <div class="uclu-grup">
+                <div class="form-group"><label>Alış Fiyatı (TL/baş)</label><input type="number" id="p${pId}_alisFiyati" placeholder="Örn: 65000"></div>
+                <div class="form-group"><label>İlk Alış Kg</label><input type="number" id="p${pId}_alisKg" placeholder="Örn: 350"></div>
+                <div class="form-group"><label>Sürüye Alış Tarihi</label><input type="date" id="p${pId}_alisTarihi"></div>
+            </div>
+            <div class="uclu-grup">
+                <div class="form-group"><label>Karkas Randımanı (%)</label><input type="number" id="p${pId}_karkasRandiman" value="55"></div>
+                <div class="form-group"><label>Fire Oranı (%)</label><input type="number" id="p${pId}_fire" value="2"></div>
+                <div class="form-group"><label>Aylık Hedef Artış (kg)</label><input type="number" id="p${pId}_aylikArtis" placeholder="Örn: 40"></div>
+            </div>
+            <div class="form-group" style="background:var(--surface-soft); padding:10px; border-radius:8px; border:1px solid var(--border); margin-top:6px;">
+                <label style="display:flex; justify-content:space-between; align-items:center;">
+                    <span>Birikmiş Gerçek Yem Gideri (TL/baş)</span>
+                    <button type="button" class="btn-kucuk-mor" onclick="gecmisYemTahminiDoldur(${pId})">Geçmişi Hesapla</button>
+                </label>
+                <input type="number" id="p${pId}_birikmisYem" step="1" placeholder="Her gün otomatik artar (isterseniz elle düzeltin)">
+                <div style="font-size:10.5px; color:var(--text-muted); margin-top:4px;">Yem zamları geçmiş günleri bozmaz; her yeni gün sadece o günün fiyatından bu tutara eklenir.</div>
+            </div>
+            <div id="finans_sonuc_p${pId}" class="patok-ic-sonuc" style="display:none;"></div>
         </div>
-        <div id="sonuc_p${patokSayisi}" class="patok-ic-sonuc" style="display:none;"></div>
+
+        <!-- MİNİ SEKME 3: KANTAR TARTIM & FCR -->
+        <div id="p${pId}_tab_tartim" class="patok-tab-panel">
+            <div class="ikili-grup">
+                <div class="form-group"><label>Tartım Tarihi</label><input type="date" id="tartim_tarih_${pId}" value="${bugunFormat}"></div>
+                <div class="form-group"><label>Kantar Ortalaması (kg)</label><input type="number" id="tartim_kg_${pId}" step="0.5" placeholder="Örn: 415"></div>
+            </div>
+            <button type="button" class="btn-blue" onclick="tartimKaydet(${pId})" style="padding:9px; font-size:12.5px;">Tartım Kaydet & Kiloyu Güncelle</button>
+            <div id="tartim_ozet_p${pId}" style="margin-top:10px;"></div>
+            <div id="tartim_liste_p${pId}" style="margin-top:10px; overflow-x:auto;"></div>
+        </div>
 
         <div class="patok-aksiyonlar">
-            <button type="button" onclick="patokuKesimeGonder(${patokSayisi})" class="btn-soft-amber">Kesime Gönder</button>
-            <button type="button" onclick="patokHareketAc(${patokSayisi})" class="btn-soft-blue">Transfer / Zayiat</button>
-            <button type="button" onclick="patokSil(${patokSayisi})" class="btn-soft-red">Sil</button>
+            <button type="button" onclick="patokuKesimeGonder(${pId})" class="btn-soft-amber">Kesime Gönder</button>
+            <button type="button" onclick="patokHareketAc(${pId})" class="btn-soft-blue">Transfer / Zayiat</button>
+            <button type="button" onclick="patokWhatsAppPaylas(${pId})" class="btn-soft-green">WhatsApp</button>
+            <button type="button" onclick="patokPdfYazdir(${pId})" class="btn-soft-purple">PDF / Yazdır</button>
+            <button type="button" onclick="patokSil(${pId})" class="btn-soft-red">Sil</button>
         </div>
     `;
     rContainer.appendChild(yPatok);
-
-    let fContainer = document.getElementById('finansPatoklar');
-    let fPatok = document.createElement('div');
-    fPatok.className = 'patok-card';
-    fPatok.id = 'finans_patok_' + patokSayisi;
-    fPatok.innerHTML = `
-        <h3><span>Patok ${patokSayisi} · Finansal Analiz</span></h3>
-        <div class="uclu-grup">
-            <div class="form-group"><label>Alış Fiyatı (TL/baş)</label><input type="number" id="p${patokSayisi}_alisFiyati" placeholder="Örn: 45000"></div>
-            <div class="form-group"><label>İlk Alış Kg</label><input type="number" id="p${patokSayisi}_alisKg" placeholder="Örn: 250"></div>
-            <div class="form-group"><label>Alış Tarihi</label><input type="date" id="p${patokSayisi}_alisTarihi"></div>
-        </div>
-        <div class="uclu-grup">
-            <div class="form-group"><label>Karkas Randımanı (%)</label><input type="number" id="p${patokSayisi}_karkasRandiman" placeholder="Örn: 55" value="55"></div>
-            <div class="form-group"><label>Fire Oranı (%)</label><input type="number" id="p${patokSayisi}_fire" placeholder="Örn: 2" value="2"></div>
-            <div class="form-group"><label>Aylık Canlı Artış (kg)</label><input type="number" id="p${patokSayisi}_aylikArtis" placeholder="Örn: 40"></div>
-        </div>
-        <div id="finans_sonuc_p${patokSayisi}" class="patok-ic-sonuc" style="display:none;"></div>
-    `;
-    fContainer.appendChild(fPatok);
 
     if (kaydet) {
         localStorage.setItem(APP_PREFIX + 'patokSayisi', patokSayisi);
         bulutaYedekleZamanla();
     }
     saglikPatokGuncelle();
+    grafikPatokDropdownDoldur();
+}
+
+function gecmisYemTahminiDoldur(pId) {
+    let alisTarihi = document.getElementById('p' + pId + '_alisTarihi').value;
+    if (!alisTarihi) { alert("Önce sürüye alış tarihini giriniz."); return; }
+    let d1 = new Date(alisTarihi); d1.setHours(0,0,0,0);
+    let d2 = new Date(); d2.setHours(0,0,0,0);
+    let gun = Math.max(0, Math.round((d2 - d1) / (1000 * 60 * 60 * 24)));
+
+    let ckg = parseFloat(document.getElementById('p' + pId + '_kg').value) || 0;
+    let alisKg = parseFloat(document.getElementById('p' + pId + '_alisKg').value) || 0;
+    let katsayi = (alisKg > 0 && ckg >= alisKg) ? (((alisKg + ckg) / 2) / ckg) : 1;
+
+    let gunlukHb = 0;
+    yemListesi.forEach(y => {
+        let hbKg = parseFloat(document.getElementById('p' + pId + '_hb_' + y.id)?.value) || 0;
+        gunlukHb += (hbKg * y.fiyat);
+    });
+
+    let tahmini = gun * gunlukHb * katsayi;
+    document.getElementById('p' + pId + '_birikmisYem').value = tahmini.toFixed(0);
+    hesapla();
 }
 
 function patokSil(silId) {
@@ -533,15 +778,24 @@ function patokSil(silId) {
 
     for (let i = silId; i < patokSayisi; i++) {
         let sonrakiId = i + 1;
-        PATOK_ALANLARI.forEach(alan => {
-            let sonrakiDeger = localStorage.getItem(APP_PREFIX + 'p' + sonrakiId + '_' + alan);
-            if (sonrakiDeger !== null) localStorage.setItem(APP_PREFIX + 'p' + i + '_' + alan, sonrakiDeger);
+        PATOK_TEMEL_ALANLARI.forEach(alan => {
+            let val = localStorage.getItem(APP_PREFIX + 'p' + sonrakiId + '_' + alan);
+            if (val !== null) localStorage.setItem(APP_PREFIX + 'p' + i + '_' + alan, val);
             else localStorage.removeItem(APP_PREFIX + 'p' + i + '_' + alan);
         });
+        yemListesi.forEach(y => {
+            let val = localStorage.getItem(APP_PREFIX + 'p' + sonrakiId + '_hb_' + y.id);
+            if (val !== null) localStorage.setItem(APP_PREFIX + 'p' + i + '_hb_' + y.id, val);
+            else localStorage.removeItem(APP_PREFIX + 'p' + i + '_hb_' + y.id);
+        });
+        let tVal = localStorage.getItem(APP_PREFIX + 'tartim_p' + sonrakiId);
+        if (tVal !== null) localStorage.setItem(APP_PREFIX + 'tartim_p' + i, tVal);
+        else localStorage.removeItem(APP_PREFIX + 'tartim_p' + i);
     }
 
-    PATOK_ALANLARI.forEach(alan => localStorage.removeItem(APP_PREFIX + 'p' + patokSayisi + '_' + alan));
-    ['arpa','misir','yem','soya','bugday','katki','saman'].forEach(y => localStorage.removeItem(APP_PREFIX + 'tuketim_' + y));
+    PATOK_TEMEL_ALANLARI.forEach(alan => localStorage.removeItem(APP_PREFIX + 'p' + patokSayisi + '_' + alan));
+    yemListesi.forEach(y => localStorage.removeItem(APP_PREFIX + 'p' + patokSayisi + '_hb_' + y.id));
+    localStorage.removeItem(APP_PREFIX + 'tartim_p' + patokSayisi);
 
     let saglikKayitlari = JSON.parse(localStorage.getItem(APP_PREFIX + 'saglik')) || [];
     let yeniSaglik = [];
@@ -561,33 +815,156 @@ function patokSil(silId) {
     location.reload();
 }
 
-// ─── HESAPLA (RASYON + ASİDOZ/KMT + FİNANS/BAŞABAŞ/PROJEKSİYON + KPI) ────
+// ─── İLAÇ ARINMA SÜRESİ KONTROLÜ ────────────────────────────────────────────
+function aktifArinmaKontrol(pId) {
+    let kayitlar = JSON.parse(localStorage.getItem(APP_PREFIX + 'saglik')) || [];
+    let bugun = new Date(); bugun.setHours(0,0,0,0);
+    let uyarilar = [];
+    kayitlar.forEach(k => {
+        if (String(k.patok) === String(pId) && (parseInt(k.arinma) || 0) > 0) {
+            let bitis = new Date(k.tarih);
+            bitis.setHours(0,0,0,0);
+            bitis.setDate(bitis.getDate() + parseInt(k.arinma));
+            let kalan = Math.ceil((bitis - bugun) / (1000 * 60 * 60 * 24));
+            if (kalan > 0) {
+                uyarilar.push({ ilac: k.ilac, kalan: kalan, bitis: bitis.toLocaleDateString('tr-TR') });
+            }
+        }
+    });
+    return uyarilar;
+}
+
+// ─── KANTAR TARTIM & FCR ────────────────────────────────────────────────────
+function tartimKaydet(pId) {
+    let tarih = document.getElementById('tartim_tarih_' + pId).value;
+    let kg = parseFloat(document.getElementById('tartim_kg_' + pId).value);
+    if (!tarih || isNaN(kg) || kg <= 0) { alert("Lütfen geçerli bir tarih ve tartım kilosu giriniz."); return; }
+
+    let kayitlar = JSON.parse(localStorage.getItem(APP_PREFIX + 'tartim_p' + pId)) || [];
+    kayitlar.push({ id: Date.now(), tarih, kg });
+    kayitlar.sort((a, b) => new Date(a.tarih) - new Date(b.tarih));
+    localStorage.setItem(APP_PREFIX + 'tartim_p' + pId, JSON.stringify(kayitlar));
+
+    // En son tartım kilosunu patok canlı kilosuna işle
+    let son = kayitlar[kayitlar.length - 1];
+    document.getElementById('p' + pId + '_kg').value = son.kg;
+    document.getElementById('tartim_kg_' + pId).value = '';
+
+    hesapla();
+    tartimListele(pId);
+    bulutaYedekleZamanla();
+}
+
+function tartimSil(pId, id) {
+    if (!confirm("Bu tartım kaydını silmek istediğinize emin misiniz?")) return;
+    let kayitlar = JSON.parse(localStorage.getItem(APP_PREFIX + 'tartim_p' + pId)) || [];
+    kayitlar = kayitlar.filter(t => t.id !== id);
+    localStorage.setItem(APP_PREFIX + 'tartim_p' + pId, JSON.stringify(kayitlar));
+    tartimListele(pId);
+    bulutaYedekleZamanla();
+}
+
+function tartimListele(pId) {
+    let kayitlar = JSON.parse(localStorage.getItem(APP_PREFIX + 'tartim_p' + pId)) || [];
+    let ozetDiv = document.getElementById('tartim_ozet_p' + pId);
+    let listeDiv = document.getElementById('tartim_liste_p' + pId);
+    if (!ozetDiv || !listeDiv) return;
+
+    if (kayitlar.length === 0) {
+        ozetDiv.innerHTML = '<div style="font-size:12px; color:var(--text-muted);">Henüz kantar tartımı girilmemiş. İlk tartımı girdiğinizde gerçekleşen günlük artış (GCAA) ve yemden yararlanma (FCR) hesaplanır.</div>';
+        listeDiv.innerHTML = '';
+        return;
+    }
+
+    kayitlar.sort((a, b) => new Date(a.tarih) - new Date(b.tarih));
+
+    // Gerçekleşen GCAA hesapla (son iki tartım veya alış kilosu ile son tartım)
+    let gercekGCAA = 0;
+    let aciklama = "";
+    if (kayitlar.length >= 2) {
+        let onceki = kayitlar[kayitlar.length - 2];
+        let son = kayitlar[kayitlar.length - 1];
+        let gun = Math.max(1, Math.round((new Date(son.tarih) - new Date(onceki.tarih)) / (1000 * 60 * 60 * 24)));
+        gercekGCAA = (son.kg - onceki.kg) / gun;
+        aciklama = `Son iki tartım arası (${gun} gün)`;
+    } else {
+        let alisTarihi = document.getElementById('p' + pId + '_alisTarihi').value;
+        let alisKg = parseFloat(document.getElementById('p' + pId + '_alisKg').value) || 0;
+        let son = kayitlar[0];
+        if (alisTarihi && alisKg > 0) {
+            let gun = Math.max(1, Math.round((new Date(son.tarih) - new Date(alisTarihi)) / (1000 * 60 * 60 * 24)));
+            gercekGCAA = (son.kg - alisKg) / gun;
+            aciklama = `Alıştan tartıma (${gun} gün)`;
+        }
+    }
+
+    // Günlük hayvan başı kuru madde tüketimi (FCR için)
+    let toplamKM = 0;
+    let toplamHamYem = 0;
+    yemListesi.forEach(y => {
+        let hbKg = parseFloat(document.getElementById('p' + pId + '_hb_' + y.id)?.value) || 0;
+        toplamHamYem += hbKg;
+        toplamKM += hbKg * ((y.km || 88) / 100);
+    });
+
+    let fcrKM = (gercekGCAA > 0 && toplamKM > 0) ? (toplamKM / gercekGCAA) : 0;
+    let fcrYorum = "";
+    if (fcrKM > 0) {
+        if (fcrKM <= 6.5) fcrYorum = '<span style="color:var(--brand); font-weight:700;">Mükemmel</span>';
+        else if (fcrKM <= 8.0) fcrYorum = '<span style="color:var(--blue); font-weight:700;">İyi / Normal</span>';
+        else fcrYorum = '<span style="color:var(--red); font-weight:700;">Yüksek (Verim Düşük)</span>';
+    }
+
+    ozetDiv.innerHTML = `
+        <div class="metric-grid-3">
+            <div class="metric-box">
+                <div class="metric-box-label">Gerçekleşen Artış</div>
+                <div class="metric-box-val" style="color:var(--brand);">${gercekGCAA > 0 ? gercekGCAA.toFixed(2) + ' kg/gün' : '—'}</div>
+            </div>
+            <div class="metric-box">
+                <div class="metric-box-label">FCR (KM Bazlı)</div>
+                <div class="metric-box-val" style="color:var(--purple);">${fcrKM > 0 ? fcrKM.toFixed(2) : '—'}</div>
+            </div>
+            <div class="metric-box">
+                <div class="metric-box-label">Verim Durumu</div>
+                <div class="metric-box-val" style="font-size:13px;">${fcrYorum || '—'}</div>
+            </div>
+        </div>
+        ${aciklama ? `<div style="font-size:11px; color:var(--text-muted); margin-bottom:6px;">${aciklama} · 1 kg canlı ağırlık artışı için <strong>${fcrKM > 0 ? fcrKM.toFixed(2) : '—'} kg</strong> kuru madde tüketiliyor.</div>` : ''}
+    `;
+
+    let tablo = document.createElement('table');
+    tablo.className = 'saglik-tablo';
+    tablo.innerHTML = `<tr><th>Tarih</th><th>Ort. Kg</th><th>Fark</th><th>İşlem</th></tr>`;
+    kayitlar.forEach((t, idx) => {
+        let farkStr = '—';
+        if (idx > 0) {
+            let d = t.kg - kayitlar[idx - 1].kg;
+            farkStr = `<span style="color:${d >= 0 ? 'var(--brand)' : 'var(--red)'}; font-weight:700;">${d >= 0 ? '+' : ''}${d.toFixed(1)} kg</span>`;
+        }
+        let tr = document.createElement('tr');
+        tr.innerHTML = `<td>${new Date(t.tarih).toLocaleDateString('tr-TR')}</td><td><strong>${t.kg} kg</strong></td><td>${farkStr}</td><td></td>`;
+        let silBtn = document.createElement('button');
+        silBtn.type = 'button'; silBtn.className = 'btn-kucuk-sil'; silBtn.textContent = 'Sil';
+        silBtn.addEventListener('click', () => tartimSil(pId, t.id));
+        tr.querySelector('td:last-child').appendChild(silBtn);
+        tablo.appendChild(tr);
+    });
+    listeDiv.innerHTML = '';
+    listeDiv.appendChild(tablo);
+}
+
+// ─── ANA HESAPLAMA MOTORU ───────────────────────────────────────────────────
+let sonHesaplananPatoklar = {}; // Grafikler, WhatsApp ve PDF için önbellek
+
 function hesapla() {
-    let fArpa       = parseFloat(document.getElementById('fiyatArpa').value)   || 0;
-    let fSaman      = parseFloat(document.getElementById('fiyatSaman').value)  || 0;
-    let fSoya       = parseFloat(document.getElementById('fiyatSoya').value)   || 0;
-    let fBugday     = parseFloat(document.getElementById('fiyatBugday').value) || 0;
-    let fKatki      = parseFloat(document.getElementById('fiyatKatki').value)  || 0;
-    let fMisirTorba = parseFloat(document.getElementById('fiyatMisir').value)  || 0;
-    let fMisir      = fMisirTorba / 40;
-    let fYemTorba   = parseFloat(document.getElementById('fiyatYem').value)    || 0;
-    let fYem        = fYemTorba / 50;
-
-    let hpArpa = 11.0,  meArpa = 2.80,  kmArpa = 0.88;
-    let hpMisir = 8.5,  meMisir = 3.10, kmMisir = 0.88;
-    let hpSoya = 44.0,  meSoya = 2.80,  kmSoya = 0.89;
-    let hpBugday = 12.5, meBugday = 3.05, kmBugday = 0.88;
-    let kmYem = 0.88,   kmKatki = 0.98, kmSaman = 0.90;
-
     let etFiyati = parseFloat(document.getElementById('guncelEtFiyati').value) || 0;
-    let genelGiderDahilEl = document.getElementById('genelGiderDahilEt');
-    let genelGiderDahil = genelGiderDahilEl ? genelGiderDahilEl.checked : false;
+    let genelGiderDahil = document.getElementById('genelGiderDahilEt')?.checked || false;
 
     let toplamAktifHayvan = 0;
     let aktifPatokAdet = 0;
     for (let i = 1; i <= patokSayisi; i++) {
-        let elAktif = document.getElementById('p' + i + '_aktif');
-        let p_aktif = elAktif ? elAktif.checked : true;
+        let p_aktif = document.getElementById('p' + i + '_aktif')?.checked ?? true;
         if (p_aktif) {
             let pSayi = parseFloat(document.getElementById('p' + i + '_sayi').value) || 0;
             toplamAktifHayvan += pSayi;
@@ -599,186 +976,149 @@ function hesapla() {
     let toplamCiftlikGider = ciftlikGiderler.reduce((acc, g) => acc + (parseFloat(g.tutar) || 0), 0);
     let hbGenelGiderPayi = (genelGiderDahil && toplamAktifHayvan > 0) ? (toplamCiftlikGider / toplamAktifHayvan) : 0;
 
-    let genelGider     = 0;
-    let genelArpaGider = 0, genelMisirGider = 0, genelYemGider = 0;
-    let genelSoyaGider = 0, genelBugdayGider = 0, genelKatkiGider = 0, genelSamanGider = 0;
-    let genelArpaKg = 0, genelMisirKg = 0, genelYemKg = 0, genelSoyaKg = 0, genelBugdayKg = 0, genelKatkiKg = 0, genelSamanKg = 0;
+    let genelGider = 0;
+    let genelYemKgMap = {};
+    let genelYemGiderMap = {};
+    yemListesi.forEach(y => { genelYemKgMap[y.id] = 0; genelYemGiderMap[y.id] = 0; });
+
+    sonHesaplananPatoklar = {};
 
     for (let i = 1; i <= patokSayisi; i++) {
-        let elAktif = document.getElementById('p' + i + '_aktif');
-        let p_aktif = elAktif ? elAktif.checked : true;
-
+        let p_aktif = document.getElementById('p' + i + '_aktif')?.checked ?? true;
         let patokDiv = document.getElementById('patok_' + i);
-        let finansDiv = document.getElementById('finans_patok_' + i);
-        if (patokDiv) patokDiv.style.opacity = p_aktif ? '1' : '0.55';
-        if (finansDiv) finansDiv.style.opacity = p_aktif ? '1' : '0.55';
+        if (patokDiv) patokDiv.style.opacity = p_aktif ? '1' : '0.58';
 
         let s      = parseFloat(document.getElementById('p' + i + '_sayi').value)   || 0;
         let ckg    = parseFloat(document.getElementById('p' + i + '_kg').value)     || 0;
         let hkg    = parseFloat(document.getElementById('p' + i + '_hedef').value)  || 0;
         let artis  = parseFloat(document.getElementById('p' + i + '_artis').value)  || 1.35;
 
-        let yemProtein = parseFloat(document.getElementById('p' + i + '_yemProtein').value) || 14;
-        let meYem      = parseFloat(document.getElementById('p' + i + '_yemEnerji').value)  || 2.6;
-
-        let alisTarihi  = document.getElementById('p' + i + '_alisTarihi').value;
-        let alisFiyati  = parseFloat(document.getElementById('p' + i + '_alisFiyati').value) || 0;
-        let alisKg      = parseFloat(document.getElementById('p' + i + '_alisKg').value)     || 0;
+        let alisTarihi     = document.getElementById('p' + i + '_alisTarihi').value;
+        let alisFiyati     = parseFloat(document.getElementById('p' + i + '_alisFiyati').value) || 0;
+        let alisKg         = parseFloat(document.getElementById('p' + i + '_alisKg').value)     || 0;
         let karkasRandiman = parseFloat(document.getElementById('p' + i + '_karkasRandiman').value) || 55;
         let fireOrani      = parseFloat(document.getElementById('p' + i + '_fire').value)          || 0;
         let aylikArtisInput = parseFloat(document.getElementById('p' + i + '_aylikArtis').value);
+        let birikmisYemVal = document.getElementById('p' + i + '_birikmisYem').value;
 
-        let a_toplam  = parseFloat(document.getElementById('p' + i + '_arpa').value)   || 0;
-        let m_toplam  = parseFloat(document.getElementById('p' + i + '_misir').value)  || 0;
-        let y_toplam  = parseFloat(document.getElementById('p' + i + '_yem').value)    || 0;
-        let sy_toplam = parseFloat(document.getElementById('p' + i + '_soya').value)   || 0;
-        let b_toplam  = parseFloat(document.getElementById('p' + i + '_bugday').value) || 0;
-        let kt_toplam = parseFloat(document.getElementById('p' + i + '_katki').value)  || 0;
-        let sm_toplam = parseFloat(document.getElementById('p' + i + '_saman').value)  || 0;
-
-        let patokKesifKg = a_toplam + m_toplam + y_toplam + sy_toplam + b_toplam;
-
-        let arpaMaliyet   = a_toplam  * fArpa;
-        let misirMaliyet  = m_toplam  * fMisir;
-        let yemMaliyet    = y_toplam  * fYem;
-        let soyaMaliyet   = sy_toplam * fSoya;
-        let bugdayMaliyet = b_toplam  * fBugday;
-        let katkiMaliyet  = kt_toplam * fKatki;
-        let samanMaliyet  = sm_toplam * fSaman;
-        let pt_maliyet    = arpaMaliyet + misirMaliyet + yemMaliyet + soyaMaliyet + bugdayMaliyet + katkiMaliyet + samanMaliyet;
-
-        if (p_aktif) {
-            genelArpaKg   += a_toplam;
-            genelMisirKg  += m_toplam;
-            genelYemKg    += y_toplam;
-            genelSoyaKg   += sy_toplam;
-            genelBugdayKg += b_toplam;
-            genelKatkiKg  += kt_toplam;
-            genelSamanKg  += sm_toplam;
-
-            genelArpaGider   += arpaMaliyet;
-            genelMisirGider  += misirMaliyet;
-            genelYemGider    += yemMaliyet;
-            genelSoyaGider   += soyaMaliyet;
-            genelBugdayGider += bugdayMaliyet;
-            genelKatkiGider  += katkiMaliyet;
-            genelSamanGider  += samanMaliyet;
-            genelGider       += pt_maliyet;
+        // Üst uyarılar (Arınma süresi + Rasyon geçiş kilosu)
+        let ustUyariHTML = "";
+        let arinmalar = aktifArinmaKontrol(i);
+        arinmalar.forEach(a => {
+            ustUyariHTML += `<div class="uyari-kirmizi" style="margin-top:0; margin-bottom:8px;">İlaç Arınma Kilidi: <strong>${escapeHTML(a.ilac)}</strong> için <strong>${a.kalan} gün</strong> kaldı (Bitiş: ${a.bitis}). Kesim önerilmez.</div>`;
+        });
+        if (p_aktif && ckg >= 480) {
+            ustUyariHTML += `<div class="uyari-mavi" style="margin-top:0; margin-bottom:8px;">Rasyon Geçiş Bildirimi (480+ kg): Besi bitirme dönemindesiniz; enerjiyi yüksek, proteini %12 bandında tutun.</div>`;
+        } else if (p_aktif && ckg >= 420) {
+            ustUyariHTML += `<div class="uyari-mavi" style="margin-top:0; margin-bottom:8px;">Rasyon Geçiş Bildirimi (420+ kg): Geliştirme/bitirme geçiş kilosuna ulaşıldı; protein/enerji oranını gözden geçirin.</div>`;
         }
+        let ustUyariDiv = document.getElementById('uyari_ust_p' + i);
+        if (ustUyariDiv) ustUyariDiv.innerHTML = ustUyariHTML;
 
-        let hb_maliyet = 0, a_hb = 0, m_hb = 0, y_hb = 0, sy_hb = 0, b_hb = 0, kt_hb = 0, sm_hb = 0, kesifKilo_hb = 0;
-        let rasyonHP = 0, rasyonME = 0, oneriHP = 0, oneriME = 0;
-        let kesimMetni = "";
-        let asidozKmtHTML = "";
-        let iceridekiGun = 0;
+        // Hayvan başı yemlerden patok toplamını hesapla
+        let hb_maliyet = 0;
+        let kesifKilo_hb = 0, kabaKilo_hb = 0;
+        let kesifHPToplam = 0, kesifMEToplam = 0;
+        let kesifKM = 0, kabaKM = 0;
+        let patokToplamDetay = [];
 
-        if (alisTarihi) {
-            let d1 = new Date(alisTarihi);
-            let d2 = new Date();
-            d1.setHours(0,0,0,0); d2.setHours(0,0,0,0);
-            if (d2 >= d1) iceridekiGun = Math.round((d2 - d1) / (1000 * 60 * 60 * 24));
-        }
+        yemListesi.forEach(y => {
+            let hbKg = parseFloat(document.getElementById('p' + i + '_hb_' + y.id)?.value) || 0;
+            let patokKg = hbKg * s;
+            let hbTutar = hbKg * y.fiyat;
+            let patokTutar = patokKg * y.fiyat;
 
-        if (s > 0) {
-            hb_maliyet   = pt_maliyet / s;
-            a_hb         = a_toplam  / s;
-            m_hb         = m_toplam  / s;
-            y_hb         = y_toplam  / s;
-            sy_hb        = sy_toplam / s;
-            b_hb         = b_toplam  / s;
-            kt_hb        = kt_toplam / s;
-            sm_hb        = sm_toplam / s;
-            kesifKilo_hb = a_hb + m_hb + y_hb + sy_hb + b_hb;
+            hb_maliyet += hbTutar;
 
-            if (kesifKilo_hb > 0) {
-                rasyonHP = ((a_hb * hpArpa) + (m_hb * hpMisir) + (y_hb * yemProtein) + (sy_hb * hpSoya) + (b_hb * hpBugday)) / kesifKilo_hb;
-                rasyonME = ((a_hb * meArpa) + (m_hb * meMisir) + (y_hb * meYem)       + (sy_hb * meSoya) + (b_hb * meBugday)) / kesifKilo_hb;
+            if (hbKg > 0) {
+                patokToplamDetay.push(`${escapeHTML(y.ad)}: <strong>${patokKg.toFixed(1)} kg</strong>`);
+                let kmOran = (y.km || 88) / 100;
+                if (y.tip === 'kaba') {
+                    kabaKilo_hb += hbKg;
+                    kabaKM += hbKg * kmOran;
+                } else {
+                    kesifKM += hbKg * kmOran;
+                    if (y.tip === 'kesif') {
+                        kesifKilo_hb += hbKg;
+                        kesifHPToplam += hbKg * (y.hp || 0);
+                        kesifMEToplam += hbKg * (y.me || 0);
+                    }
+                }
             }
 
-            let kesifKM  = (a_hb * kmArpa) + (m_hb * kmMisir) + (y_hb * kmYem) + (sy_hb * kmSoya) + (b_hb * kmBugday) + (kt_hb * kmKatki);
-            let kabaKM   = sm_hb * kmSaman;
-            let toplamKM = kesifKM + kabaKM;
+            if (p_aktif) {
+                genelYemKgMap[y.id] += patokKg;
+                genelYemGiderMap[y.id] += patokTutar;
+            }
+        });
 
-            if (toplamKM > 0) {
-                let kabaOrani = (kabaKM / toplamKM) * 100;
-                let kabaUyari = "";
-                if (kabaOrani < 15) {
-                    kabaUyari = `<div class="uyari-kirmizi">Asidoz Riski: Kaba yem oranı %${kabaOrani.toFixed(1)}. Kuru maddede en az %15–20 kaba yem önerilir.</div>`;
-                } else if (kabaOrani < 20) {
-                    kabaUyari = `<div class="uyari-sari">Kaba Yem Sınırda (%${kabaOrani.toFixed(1)}): Tampon/soda kullanımına dikkat edin.</div>`;
-                } else {
-                    kabaUyari = `<div class="uyari-yesil">Kaba / Kesif Dengesi Uygun: %${kabaOrani.toFixed(1)} Kaba · %${(100 - kabaOrani).toFixed(1)} Kesif</div>`;
-                }
+        let pt_maliyet = hb_maliyet * s;
+        if (p_aktif) genelGider += pt_maliyet;
 
-                let kmtUyari = "";
-                if (ckg > 0) {
-                    let kmtYuzde = (toplamKM / ckg) * 100;
-                    let idealMin = (ckg * 0.022).toFixed(1);
-                    let idealMax = (ckg * 0.025).toFixed(1);
-                    if (kmtYuzde < 2.0) {
-                        kmtUyari = `<div class="uyari-sari">KMT Düşük: ${toplamKM.toFixed(2)} kg/gün (Canlı ağırlığın %${kmtYuzde.toFixed(2)}'i · İdeal: ${idealMin}–${idealMax} kg)</div>`;
-                    } else if (kmtYuzde > 2.7) {
-                        kmtUyari = `<div class="uyari-kirmizi">Yüksek KMT / İsraf Riski: ${toplamKM.toFixed(2)} kg/gün (%${kmtYuzde.toFixed(2)} · İdeal: ${idealMin}–${idealMax} kg)</div>`;
-                    } else {
-                        kmtUyari = `<div class="uyari-yesil">Kuru Madde (KMT) İdeal: ${toplamKM.toFixed(2)} kg/gün (Canlı ağırlığın %${kmtYuzde.toFixed(2)}'i)</div>`;
-                    }
-                } else {
-                    kmtUyari = `<div style="font-size:11.5px; color:#64748b; margin-top:4px;">Toplam Kuru Madde (KMT): <strong>${toplamKM.toFixed(2)} kg/gün</strong></div>`;
-                }
+        let rasyonHP = kesifKilo_hb > 0 ? (kesifHPToplam / kesifKilo_hb) : 0;
+        let rasyonME = kesifKilo_hb > 0 ? (kesifMEToplam / kesifKilo_hb) : 0;
+        let toplamKM = kesifKM + kabaKM;
 
-                asidozKmtHTML = kabaUyari + kmtUyari;
+        // Asidoz ve KMT
+        let asidozKmtHTML = "";
+        if (toplamKM > 0) {
+            let kabaOrani = (kabaKM / toplamKM) * 100;
+            if (kabaOrani < 15) {
+                asidozKmtHTML += `<div class="uyari-kirmizi">Asidoz Riski: Kuru maddede kaba yem oranı %${kabaOrani.toFixed(1)} (En az %15–20 olmalı).</div>`;
+            } else if (kabaOrani < 20) {
+                asidozKmtHTML += `<div class="uyari-sari">Kaba Yem Sınırda (%${kabaOrani.toFixed(1)}): Tampon/soda desteğine dikkat edin.</div>`;
+            } else {
+                asidozKmtHTML += `<div class="uyari-yesil">Kaba / Kesif Dengesi Uygun: %${kabaOrani.toFixed(1)} Kaba · %${(100 - kabaOrani).toFixed(1)} Kesif</div>`;
             }
 
             if (ckg > 0) {
-                if      (ckg < 250) { oneriHP = 15.0; oneriME = 2.60; }
-                else if (ckg < 350) { oneriHP = 14.0; oneriME = 2.70; }
-                else if (ckg < 450) { oneriHP = 13.0; oneriME = 2.80; }
-                else                { oneriHP = 12.0; oneriME = 2.90; }
-            }
-
-            if (ckg > 0 && hkg > 0) {
-                if (ckg >= hkg) {
-                    kesimMetni = `<div class="uyari-yesil">Hedef kesim kilosuna ulaşıldı (${ckg.toFixed(1)} kg).</div>`;
+                let kmtYuzde = (toplamKM / ckg) * 100;
+                let idealMin = (ckg * 0.022).toFixed(1);
+                let idealMax = (ckg * 0.025).toFixed(1);
+                if (kmtYuzde < 2.0) {
+                    asidozKmtHTML += `<div class="uyari-sari">KMT Düşük: ${toplamKM.toFixed(2)} kg/gün (%${kmtYuzde.toFixed(2)} · İdeal: ${idealMin}–${idealMax} kg)</div>`;
+                } else if (kmtYuzde > 2.7) {
+                    asidozKmtHTML += `<div class="uyari-kirmizi">Yüksek KMT / İsraf Riski: ${toplamKM.toFixed(2)} kg/gün (%${kmtYuzde.toFixed(2)} · İdeal: ${idealMin}–${idealMax} kg)</div>`;
                 } else {
-                    let kalanKg  = hkg - ckg;
-                    let kalanGun = Math.ceil(kalanKg / artis);
-                    let kesimTarihi = new Date();
-                    kesimTarihi.setDate(kesimTarihi.getDate() + kalanGun);
-                    let tarihMetni = kesimTarihi.toLocaleDateString('tr-TR', { year: 'numeric', month: 'long', day: 'numeric' });
-                    kesimMetni = `<div class="hedef-kutu">Hedef Kesim (${hkg} kg): Kalan ${kalanGun} Gün → <strong>${tarihMetni}</strong> <span style="display:block; font-size:11px; font-weight:500; opacity:0.85;">Günlük ${artis} kg artış varsayımıyla</span></div>`;
+                    asidozKmtHTML += `<div class="uyari-yesil">Kuru Madde (KMT) İdeal: ${toplamKM.toFixed(2)} kg/gün (Canlı ağırlığın %${kmtYuzde.toFixed(2)}'i)</div>`;
                 }
             }
         }
 
-        let oneriMetni = ckg > 0 ? `<div class="oneri-kutu">Önerilen Hedef Değerler → HP: %${oneriHP.toFixed(1)} · ME: ${oneriME.toFixed(2)} Mcal</div>` : "";
-        let aktifUyari = p_aktif ? "" : `<div class="uyari-kirmizi" style="margin-top:0; margin-bottom:10px;">Pasif Patok: Stoktan düşülmez ve genel maliyete eklenmez.</div>`;
+        let oneriHP = 12.0, oneriME = 2.90;
+        if (ckg > 0) {
+            if      (ckg < 250) { oneriHP = 15.0; oneriME = 2.60; }
+            else if (ckg < 350) { oneriHP = 14.0; oneriME = 2.70; }
+            else if (ckg < 450) { oneriHP = 13.0; oneriME = 2.80; }
+        }
 
-        let ekstraYemDetay = "";
-        if (b_hb > 0) ekstraYemDetay += ` · Buğday: ${b_hb.toFixed(1)} kg`;
-        if (kt_hb > 0) ekstraYemDetay += ` · Katkı: ${kt_hb.toFixed(2)} kg`;
-        if (sm_hb > 0) ekstraYemDetay += ` · Saman: ${sm_hb.toFixed(1)} kg`;
+        let kesimMetni = "";
+        if (ckg > 0 && hkg > 0) {
+            if (ckg >= hkg) {
+                kesimMetni = `<div class="uyari-yesil">Hedef kesim kilosuna ulaşıldı (${ckg.toFixed(1)} kg).</div>`;
+            } else {
+                let kalanGun = Math.ceil((hkg - ckg) / artis);
+                let kesimTarihi = new Date(); kesimTarihi.setDate(kesimTarihi.getDate() + kalanGun);
+                let tarihMetni = kesimTarihi.toLocaleDateString('tr-TR', { year: 'numeric', month: 'long', day: 'numeric' });
+                kesimMetni = `<div class="hedef-kutu">Hedef Kesim (${hkg} kg): Kalan ${kalanGun} Gün → <strong>${tarihMetni}</strong></div>`;
+            }
+        }
 
         let patokSonucDiv = document.getElementById('sonuc_p' + i);
         if (patokSonucDiv) {
-            if (s > 0 || pt_maliyet > 0) {
+            if (s > 0 || hb_maliyet > 0) {
                 patokSonucDiv.innerHTML = `
-                    ${aktifUyari}
+                    ${p_aktif ? '' : '<div class="uyari-kirmizi" style="margin-top:0; margin-bottom:8px;">Pasif Patok: Stoktan düşülmez, genel gidere eklenmez.</div>'}
                     <div class="metric-grid">
-                        <div class="metric-box">
-                            <div class="metric-box-label">Günlük Patok Gideri</div>
-                            <div class="metric-box-val">${pt_maliyet.toFixed(2)} ₺</div>
-                        </div>
-                        <div class="metric-box">
-                            <div class="metric-box-label">Hayvan Başı Maliyet</div>
-                            <div class="metric-box-val" style="color:var(--red);">${hb_maliyet.toFixed(2)} ₺</div>
-                        </div>
+                        <div class="metric-box"><div class="metric-box-label">Günlük Patok Gideri</div><div class="metric-box-val">${pt_maliyet.toFixed(2)} ₺</div></div>
+                        <div class="metric-box"><div class="metric-box-label">Hayvan Başı Maliyet</div><div class="metric-box-val" style="color:var(--red);">${hb_maliyet.toFixed(2)} ₺</div></div>
                     </div>
                     <div class="tuketim-kutu">
-                        <strong>Hayvan Başı Rasyon</strong> (Kesif: ${kesifKilo_hb.toFixed(1)} kg · Patok Kesif: ${patokKesifKg.toFixed(1)} kg)<br>
-                        Arpa: ${a_hb.toFixed(1)} kg · Mısır: ${m_hb.toFixed(1)} kg · Yem: ${y_hb.toFixed(1)} kg · Soya: ${sy_hb.toFixed(1)} kg${ekstraYemDetay}
+                        <strong>Patok Günlük Toplam Yem (${s} Baş):</strong><br>
+                        ${patokToplamDetay.length > 0 ? patokToplamDetay.join(' · ') : 'Yem girilmedi'}
                     </div>
-                    <div class="deger-kutu">Mevcut Kesif Rasyon → HP: %${rasyonHP.toFixed(1)} · ME: ${rasyonME.toFixed(2)} Mcal</div>
-                    ${oneriMetni}
+                    <div class="deger-kutu">Kesif Rasyon → HP: %${rasyonHP.toFixed(1)} · ME: ${rasyonME.toFixed(2)} Mcal</div>
+                    ${ckg > 0 ? `<div class="oneri-kutu">Önerilen Hedef → HP: %${oneriHP.toFixed(1)} · ME: ${oneriME.toFixed(2)} Mcal</div>` : ''}
                     ${asidozKmtHTML}
                     ${kesimMetni}
                 `;
@@ -788,121 +1128,90 @@ function hesapla() {
             }
         }
 
+        // FİNANS HESAPLARI
+        let iceridekiGun = 0;
+        if (alisTarihi) {
+            let d1 = new Date(alisTarihi); d1.setHours(0,0,0,0);
+            let d2 = new Date(); d2.setHours(0,0,0,0);
+            if (d2 >= d1) iceridekiGun = Math.round((d2 - d1) / (1000 * 60 * 60 * 24));
+        }
+
         let finansSonucDiv = document.getElementById('finans_sonuc_p' + i);
         if (finansSonucDiv) {
             if (s > 0 && ckg > 0) {
-                let finansGunlukArtis = artis;
-                if (aylikArtisInput > 0) {
-                    finansGunlukArtis = aylikArtisInput / 30.44;
-                }
+                let finansGunlukArtis = (aylikArtisInput > 0) ? (aylikArtisInput / 30.44) : artis;
+                let yagliKarkasKg = ckg * (karkasRandiman / 100);
+                let fireKg        = yagliKarkasKg * (fireOrani / 100);
+                let netEtKg       = yagliKarkasKg - fireKg;
 
-                let tuketimKatsayisi = 1;
-                if (alisKg > 0 && ckg >= alisKg) {
-                    let ortalamaKg = (alisKg + ckg) / 2;
-                    tuketimKatsayisi = ortalamaKg / ckg;
-                }
+                let brutDeger      = yagliKarkasKg * etFiyati;
+                let fireKesintiTL  = fireKg * etFiyati;
+                let netSatisDegeri = brutDeger - fireKesintiTL;
 
-                let yagliKarkasKg  = ckg * (karkasRandiman / 100);
-                let fireKg         = yagliKarkasKg * (fireOrani / 100);
-                let netEtKg        = yagliKarkasKg - fireKg;
-
-                let brutDeger       = yagliKarkasKg * etFiyati;
-                let fireKesintiTL   = fireKg * etFiyati;
-                let netSatisDegeri  = brutDeger - fireKesintiTL;
-
-                let gunlukYagliKarkasArtisi = finansGunlukArtis * (karkasRandiman / 100);
-                let gunlukNetKarkasArtisi   = gunlukYagliKarkasArtisi * (1 - (fireOrani / 100));
-
+                let gunlukNetKarkasArtisi = finansGunlukArtis * (karkasRandiman / 100) * (1 - (fireOrani / 100));
                 let birimKarkasMaliyet = (gunlukNetKarkasArtisi > 0) ? (hb_maliyet / gunlukNetKarkasArtisi) : 0;
 
-                let ortalamaGecmisMaliyet = hb_maliyet * tuketimKatsayisi;
-                let toplamYedirilenYem    = iceridekiGun * ortalamaGecmisMaliyet;
-                let patokGenelPay         = p_aktif ? hbGenelGiderPayi : 0;
-                let guncelMaliyet         = alisFiyati + toplamYedirilenYem + patokGenelPay;
+                // Gerçek kümülatif yem gideri varsa onu kullan; boşsa büyüme ortalaması tahminini göster
+                let gercekYemKullanildi = (birikmisYemVal !== '' && !isNaN(parseFloat(birikmisYemVal)));
+                let toplamYedirilenYem = 0;
+                if (gercekYemKullanildi) {
+                    toplamYedirilenYem = parseFloat(birikmisYemVal) || 0;
+                } else {
+                    let katsayi = (alisKg > 0 && ckg >= alisKg) ? (((alisKg + ckg) / 2) / ckg) : 1;
+                    toplamYedirilenYem = iceridekiGun * hb_maliyet * katsayi;
+                }
+
+                let patokGenelPay = p_aktif ? hbGenelGiderPayi : 0;
+                let guncelMaliyet = alisFiyati + toplamYedirilenYem + patokGenelPay;
 
                 finansSonucDiv.setAttribute('data-guncel-maliyet', guncelMaliyet.toFixed(2));
 
                 let tahminiKarZarar = netSatisDegeri - guncelMaliyet;
                 let karClass = tahminiKarZarar >= 0 ? "uyari-yesil" : "uyari-kirmizi";
-
                 let basabasFiyat = (netEtKg > 0) ? (guncelMaliyet / netEtKg) : 0;
-                let basabasHTML = `
-                    <div class="basabas-kutu">
-                        <strong>Bugünkü Başabaş Kesim Fiyatı:</strong>
-                        <span style="color:var(--amber); font-size:14.5px; font-weight:800;">${basabasFiyat.toFixed(2)} TL/kg</span>
-                        <span style="display:block; font-size:11px; color:#64748b;">Zarar etmemek için gereken minimum karkas satış fiyatı</span>
-                    </div>
-                `;
 
                 let projeksiyonHTML = "";
                 if (hkg > ckg && finansGunlukArtis > 0) {
-                    let kalanGunHedef     = Math.ceil((hkg - ckg) / finansGunlukArtis);
-                    let kalanYemMaliyeti  = kalanGunHedef * hb_maliyet;
-                    let hedefTopMaliyet   = guncelMaliyet + kalanYemMaliyeti;
-                    let hedefNetEtKg      = hkg * (karkasRandiman / 100) * (1 - (fireOrani / 100));
-                    let hedefNetSatis     = hedefNetEtKg * etFiyati;
-                    let hedefNetKar       = hedefNetSatis - hedefTopMaliyet;
-                    let hedefBasabas      = (hedefNetEtKg > 0) ? (hedefTopMaliyet / hedefNetEtKg) : 0;
-                    let hKarRenk          = hedefNetKar >= 0 ? "var(--brand)" : "var(--red)";
+                    let kalanGunHedef    = Math.ceil((hkg - ckg) / finansGunlukArtis);
+                    let kalanYemMaliyeti = kalanGunHedef * hb_maliyet;
+                    let hedefTopMaliyet  = guncelMaliyet + kalanYemMaliyeti;
+                    let hedefNetEtKg     = hkg * (karkasRandiman / 100) * (1 - (fireOrani / 100));
+                    let hedefNetSatis    = hedefNetEtKg * etFiyati;
+                    let hedefNetKar      = hedefNetSatis - hedefTopMaliyet;
+                    let hedefBasabas     = (hedefNetEtKg > 0) ? (hedefTopMaliyet / hedefNetEtKg) : 0;
+                    let hKarRenk         = hedefNetKar >= 0 ? "var(--brand)" : "var(--red)";
 
                     projeksiyonHTML = `
                         <div class="projeksiyon-kutu">
                             <strong>Hedef Kilo Projeksiyonu (${hkg} kg · Kalan ${kalanGunHedef} Gün)</strong><br>
-                            • Kalan Tahmini Yem Gideri: <strong>${paraFormat(kalanYemMaliyeti)} ₺</strong> / baş<br>
+                            • Kalan Yem Gideri: <strong>${paraFormat(kalanYemMaliyeti)} ₺</strong>/baş<br>
                             • Hedef Net Et: <strong>${hedefNetEtKg.toFixed(1)} kg</strong> · Hedef Başabaş: <strong>${hedefBasabas.toFixed(2)} TL/kg</strong><br>
-                            • Hedef Kiloda Tahmini Net Kâr: <strong style="color:${hKarRenk}; font-size:14px;">${hedefNetKar >= 0 ? '+' : ''}${hedefNetKar.toFixed(2)} ₺</strong> / baş
+                            • Hedef Kiloda Tahmini Net Kâr: <strong style="color:${hKarRenk}; font-size:14px;">${hedefNetKar >= 0 ? '+' : ''}${hedefNetKar.toFixed(2)} ₺</strong>/baş
                         </div>
                     `;
                 }
 
-                let genelPaySatir = patokGenelPay > 0
-                    ? `Genel Gider Payı: <strong>${patokGenelPay.toFixed(2)} ₺</strong><br>`
-                    : "";
-
-                let alisKilosuMetni = alisKg > 0 ? `(İlk Alış: ${alisKg} kg)` : ``;
                 let beklenenKgVal = (alisKg > 0 && iceridekiGun > 0) ? (alisKg + (iceridekiGun * finansGunlukArtis)).toFixed(1) + ' kg' : '—';
 
                 finansSonucDiv.innerHTML = `
                     <div class="metric-grid">
-                        <div class="metric-box">
-                            <div class="metric-box-label">İçerideki Süre</div>
-                            <div class="metric-box-val" style="color:var(--purple);">${iceridekiGun} Gün</div>
-                        </div>
-                        <div class="metric-box">
-                            <div class="metric-box-label">Beklenen Canlı Kg</div>
-                            <div class="metric-box-val" style="color:var(--blue);">${beklenenKgVal}</div>
-                        </div>
+                        <div class="metric-box"><div class="metric-box-label">İçerideki Süre</div><div class="metric-box-val" style="color:var(--purple);">${iceridekiGun} Gün</div></div>
+                        <div class="metric-box"><div class="metric-box-label">Beklenen Canlı Kg</div><div class="metric-box-val" style="color:var(--blue);">${beklenenKgVal}</div></div>
                     </div>
 
                     <table class="analiz-tablo" style="margin-bottom:10px;">
-                        <tr>
-                            <th>Karkas Analizi</th>
-                            <th style="text-align:right;">Miktar</th>
-                            <th style="text-align:right;">Değer</th>
-                        </tr>
-                        <tr>
-                            <td>Brüt Yağlı Karkas (%${karkasRandiman})</td>
-                            <td style="text-align:right; font-weight:600;">${yagliKarkasKg.toFixed(1)} kg</td>
-                            <td style="text-align:right;">${brutDeger.toFixed(2)} ₺</td>
-                        </tr>
-                        <tr>
-                            <td style="color:var(--red);">Fire Kaybı (%${fireOrani})</td>
-                            <td style="text-align:right; color:var(--red);">-${fireKg.toFixed(1)} kg</td>
-                            <td style="text-align:right; color:var(--red);">-${fireKesintiTL.toFixed(2)} ₺</td>
-                        </tr>
-                        <tr style="background:var(--brand-soft);">
-                            <td style="font-weight:700; color:#065f46;">Net Satılabilir Et</td>
-                            <td style="text-align:right; font-weight:700; color:#065f46;">${netEtKg.toFixed(1)} kg</td>
-                            <td style="text-align:right; font-weight:700; color:#065f46;">${netSatisDegeri.toFixed(2)} ₺</td>
-                        </tr>
+                        <tr><th>Karkas Analizi</th><th style="text-align:right;">Miktar</th><th style="text-align:right;">Değer</th></tr>
+                        <tr><td>Brüt Karkas (%${karkasRandiman})</td><td style="text-align:right; font-weight:600;">${yagliKarkasKg.toFixed(1)} kg</td><td style="text-align:right;">${brutDeger.toFixed(2)} ₺</td></tr>
+                        <tr><td style="color:var(--red);">Fire (%${fireOrani})</td><td style="text-align:right; color:var(--red);">-${fireKg.toFixed(1)} kg</td><td style="text-align:right; color:var(--red);">-${fireKesintiTL.toFixed(2)} ₺</td></tr>
+                        <tr style="background:var(--brand-soft);"><td style="font-weight:700; color:#065f46;">Net Satılabilir Et</td><td style="text-align:right; font-weight:700; color:#065f46;">${netEtKg.toFixed(1)} kg</td><td style="text-align:right; font-weight:700; color:#065f46;">${netSatisDegeri.toFixed(2)} ₺</td></tr>
                     </table>
 
                     <div class="tuketim-kutu">
                         <strong>Maliyet Özeti (Hayvan Başı)</strong><br>
                         1 kg Net Etin Yem Maliyeti: <strong style="color:var(--red);">${birimKarkasMaliyet.toFixed(2)} ₺</strong><br>
-                        Alış Maliyeti: ${alisFiyati.toFixed(2)} ₺ <span style="font-size:11px; color:#64748b;">${alisKilosuMetni}</span><br>
-                        Toplam Yedirilen Yem: ${toplamYedirilenYem.toFixed(2)} ₺<br>
-                        ${genelPaySatir}
+                        Alış Maliyeti: ${alisFiyati.toFixed(2)} ₺<br>
+                        Toplam Yem Gideri: <strong>${toplamYedirilenYem.toFixed(2)} ₺</strong> <span style="font-size:10.5px; color:#64748b;">(${gercekYemKullanildi ? 'Gerçek Kümülatif' : 'Tahmini'})</span><br>
+                        ${patokGenelPay > 0 ? `Genel Gider Payı: <strong>${patokGenelPay.toFixed(2)} ₺</strong><br>` : ''}
                         <strong>Güncel Toplam Maliyet: <span style="color:var(--red);">${guncelMaliyet.toFixed(2)} ₺</span></strong>
                     </div>
 
@@ -910,10 +1219,21 @@ function hesapla() {
                         Bugün Kesilirse Net Kâr/Zarar: <strong>${tahminiKarZarar >= 0 ? '+' : ''}${tahminiKarZarar.toFixed(2)} ₺</strong> / baş
                     </div>
 
-                    ${basabasHTML}
+                    <div class="basabas-kutu">
+                        <strong>Bugünkü Başabaş Kesim Fiyatı:</strong>
+                        <span style="color:var(--amber); font-size:14.5px; font-weight:800;">${basabasFiyat.toFixed(2)} TL/kg</span>
+                    </div>
+
                     ${projeksiyonHTML}
                 `;
                 finansSonucDiv.style.display = 'block';
+
+                sonHesaplananPatoklar[i] = {
+                    pId: i, aktif: p_aktif, sayi: s, kg: ckg, hedef: hkg,
+                    hbMaliyet: hb_maliyet, ptMaliyet: pt_maliyet,
+                    iceridekiGun, netEtKg, netSatisDegeri, guncelMaliyet,
+                    tahminiKarZarar, basabasFiyat, rasyonHP, rasyonME, toplamKM
+                };
             } else {
                 finansSonucDiv.style.display = 'none';
             }
@@ -921,60 +1241,40 @@ function hesapla() {
     }
 
     // Üst KPI Özet Kartlarını Güncelle
-    let kpiHayvan = document.getElementById('kpiAktifHayvan');
-    let kpiPatok  = document.getElementById('kpiPatokSayisi');
-    let kpiGunluk = document.getElementById('kpiGunlukYem');
-    let kpiHb     = document.getElementById('kpiHbYem');
-    let kpiAylik  = document.getElementById('kpiAylikYem');
+    if (document.getElementById('kpiAktifHayvan')) document.getElementById('kpiAktifHayvan').innerText = toplamAktifHayvan + ' Baş';
+    if (document.getElementById('kpiPatokSayisi')) document.getElementById('kpiPatokSayisi').innerText = aktifPatokAdet + ' aktif patok';
+    if (document.getElementById('kpiGunlukYem'))   document.getElementById('kpiGunlukYem').innerText   = paraFormat(genelGider) + ' ₺';
+    if (document.getElementById('kpiHbYem'))       document.getElementById('kpiHbYem').innerText       = (toplamAktifHayvan > 0 ? (genelGider / toplamAktifHayvan).toFixed(1) : '0') + ' ₺ / baş';
+    if (document.getElementById('kpiAylikYem'))    document.getElementById('kpiAylikYem').innerText    = paraFormat(genelGider * 30) + ' ₺';
 
-    if (kpiHayvan) kpiHayvan.innerText = toplamAktifHayvan + ' Baş';
-    if (kpiPatok)  kpiPatok.innerText  = aktifPatokAdet + ' aktif patok';
-    if (kpiGunluk) kpiGunluk.innerText = paraFormat(genelGider) + ' ₺';
-    if (kpiHb)     kpiHb.innerText     = (toplamAktifHayvan > 0 ? (genelGider / toplamAktifHayvan).toFixed(1) : '0') + ' ₺ / baş';
-    if (kpiAylik)  kpiAylik.innerText  = paraFormat(genelGider * 30) + ' ₺';
-
-    let genelYemTorba   = genelYemKg   / 50;
-    let genelMisirTorba = genelMisirKg / 40;
-
-    localStorage.setItem(APP_PREFIX + 'tuketim_arpa',   genelArpaKg);
-    localStorage.setItem(APP_PREFIX + 'tuketim_misir',  genelMisirTorba);
-    localStorage.setItem(APP_PREFIX + 'tuketim_yem',    genelYemTorba);
-    localStorage.setItem(APP_PREFIX + 'tuketim_soya',   genelSoyaKg);
-    localStorage.setItem(APP_PREFIX + 'tuketim_bugday', genelBugdayKg);
-    localStorage.setItem(APP_PREFIX + 'tuketim_katki',  genelKatkiKg);
-    localStorage.setItem(APP_PREFIX + 'tuketim_saman',  genelSamanKg);
-
-    let genelSonucHTML = `
-        <div class="genel-toplam">
-            Genel Ahır Rasyon Gideri<br>
-            <span style="color:var(--red); font-size:16px;">Günlük: ${genelGider.toFixed(2)} ₺</span>
-            <span style="color:var(--text-muted); margin:0 6px;">·</span>
-            <span style="color:var(--text); font-size:15px;">Aylık: ${paraFormat(genelGider * 30)} ₺</span>
-        </div>
-        <div class="tuketim-ozet">
-            <div style="font-weight:700; font-size:12px; text-transform:uppercase; color:var(--text-muted); margin-bottom:6px;">Günlük / Aylık Toplam Tüketim</div>
-            <div class="tuketim-satir"><span>Arpa</span> <span><strong>${genelArpaKg.toFixed(1)} kg</strong>/Gün · <strong>${(genelArpaKg * 30).toFixed(0)} kg</strong>/Ay</span></div>
-            <div class="tuketim-satir"><span>Mısır Flake</span> <span><strong>${genelMisirTorba.toFixed(1)} Torba</strong>/Gün · <strong>${(genelMisirTorba * 30).toFixed(0)} Torba</strong>/Ay</span></div>
-            <div class="tuketim-satir"><span>Fabrika Yemi</span> <span><strong>${genelYemTorba.toFixed(1)} Torba</strong>/Gün · <strong>${(genelYemTorba * 30).toFixed(0)} Torba</strong>/Ay</span></div>
-            <div class="tuketim-satir"><span>Soya Küspesi</span> <span><strong>${genelSoyaKg.toFixed(1)} kg</strong>/Gün · <strong>${(genelSoyaKg * 30).toFixed(0)} kg</strong>/Ay</span></div>
-            ${genelBugdayKg > 0 ? `<div class="tuketim-satir"><span>Buğday</span> <span><strong>${genelBugdayKg.toFixed(1)} kg</strong>/Gün · <strong>${(genelBugdayKg * 30).toFixed(0)} kg</strong>/Ay</span></div>` : ''}
-            ${genelKatkiKg > 0 ? `<div class="tuketim-satir"><span>Katkı / Premiks</span> <span><strong>${genelKatkiKg.toFixed(1)} kg</strong>/Gün · <strong>${(genelKatkiKg * 30).toFixed(0)} kg</strong>/Ay</span></div>` : ''}
-            <div class="tuketim-satir"><span>Saman</span> <span><strong>${genelSamanKg.toFixed(1)} kg</strong>/Gün · <strong>${(genelSamanKg * 30).toFixed(0)} kg</strong>/Ay</span></div>
-        </div>
-        <div>
-            <div class="kalem-maliyet"><span>Arpa Ezme</span> <span>${genelArpaGider.toFixed(2)} ₺/Gün · ${paraFormat(genelArpaGider*30)} ₺/Ay</span></div>
-            <div class="kalem-maliyet"><span>Mısır Flake</span> <span>${genelMisirGider.toFixed(2)} ₺/Gün · ${paraFormat(genelMisirGider*30)} ₺/Ay</span></div>
-            <div class="kalem-maliyet"><span>Fabrika Yemi</span> <span>${genelYemGider.toFixed(2)} ₺/Gün · ${paraFormat(genelYemGider*30)} ₺/Ay</span></div>
-            <div class="kalem-maliyet"><span>Soya Küspesi</span> <span>${genelSoyaGider.toFixed(2)} ₺/Gün · ${paraFormat(genelSoyaGider*30)} ₺/Ay</span></div>
-            ${genelBugdayGider > 0 ? `<div class="kalem-maliyet"><span>Buğday</span> <span>${genelBugdayGider.toFixed(2)} ₺/Gün · ${paraFormat(genelBugdayGider*30)} ₺/Ay</span></div>` : ''}
-            ${genelKatkiGider > 0 ? `<div class="kalem-maliyet"><span>Katkı / Premiks</span> <span>${genelKatkiGider.toFixed(2)} ₺/Gün · ${paraFormat(genelKatkiGider*30)} ₺/Ay</span></div>` : ''}
-            <div class="kalem-maliyet"><span>Saman</span> <span>${genelSamanGider.toFixed(2)} ₺/Gün · ${paraFormat(genelSamanGider*30)} ₺/Ay</span></div>
-        </div>
-    `;
+    // Dinamik tüketimleri kaydet
+    let tuketimSatirlari = "";
+    let giderSatirlari = "";
+    yemListesi.forEach(y => {
+        let topKg = genelYemKgMap[y.id] || 0;
+        let topTL = genelYemGiderMap[y.id] || 0;
+        localStorage.setItem(APP_PREFIX + 'tuketim_' + y.id, topKg);
+        if (topKg > 0) {
+            tuketimSatirlari += `<div class="tuketim-satir"><span>${escapeHTML(y.ad)}</span> <span><strong>${topKg.toFixed(1)} kg</strong>/Gün · <strong>${(topKg * 30).toFixed(0)} kg</strong>/Ay</span></div>`;
+            giderSatirlari += `<div class="kalem-maliyet"><span>${escapeHTML(y.ad)}</span> <span>${topTL.toFixed(2)} ₺/Gün · ${paraFormat(topTL * 30)} ₺/Ay</span></div>`;
+        }
+    });
 
     let genelAlan = document.getElementById('genelSonucAlani');
-    if (genelGider > 0 || patokSayisi > 0) {
-        genelAlan.innerHTML = genelSonucHTML;
+    if (genelGider > 0) {
+        genelAlan.innerHTML = `
+            <div class="genel-toplam">
+                Genel Ahır Rasyon Gideri<br>
+                <span style="color:var(--red); font-size:16px;">Günlük: ${genelGider.toFixed(2)} ₺</span>
+                <span style="color:var(--text-muted); margin:0 6px;">·</span>
+                <span style="color:var(--text); font-size:15px;">Aylık: ${paraFormat(genelGider * 30)} ₺</span>
+            </div>
+            <div class="tuketim-ozet">
+                <div style="font-weight:700; font-size:12px; text-transform:uppercase; color:var(--text-muted); margin-bottom:6px;">Günlük / Aylık Toplam Tüketim</div>
+                ${tuketimSatirlari}
+            </div>
+            <div>${giderSatirlari}</div>
+        `;
         genelAlan.style.display = 'block';
     } else {
         genelAlan.style.display = 'none';
@@ -983,73 +1283,67 @@ function hesapla() {
     tumAlanlarıKaydet();
 }
 
-// STOK İŞLEMLERİ
-function stokGoster() {
-    let sArpa     = parseFloat(document.getElementById('stokArpa').value)   || 0;
-    let arpaBirim = document.getElementById('stokArpaBirim').value;
-    let sMisir    = parseFloat(document.getElementById('stokMisir').value)  || 0;
-    let sYem      = parseFloat(document.getElementById('stokYem').value)    || 0;
-    let sSoya     = parseFloat(document.getElementById('stokSoya').value)   || 0;
-    let sBugday   = parseFloat(document.getElementById('stokBugday').value) || 0;
-    let sKatki    = parseFloat(document.getElementById('stokKatki').value)  || 0;
-    let sSaman    = parseFloat(document.getElementById('stokSaman').value)  || 0;
-
-    let gArpa   = parseFloat(localStorage.getItem(APP_PREFIX + 'tuketim_arpa'))   || 0;
-    let gMisir  = parseFloat(localStorage.getItem(APP_PREFIX + 'tuketim_misir'))  || 0;
-    let gYem    = parseFloat(localStorage.getItem(APP_PREFIX + 'tuketim_yem'))    || 0;
-    let gSoya   = parseFloat(localStorage.getItem(APP_PREFIX + 'tuketim_soya'))   || 0;
-    let gBugday = parseFloat(localStorage.getItem(APP_PREFIX + 'tuketim_bugday')) || 0;
-    let gKatki  = parseFloat(localStorage.getItem(APP_PREFIX + 'tuketim_katki'))  || 0;
-    let gSaman  = parseFloat(localStorage.getItem(APP_PREFIX + 'tuketim_saman'))  || 0;
-
-    localStorage.setItem(APP_PREFIX + 'stokArpa',      sArpa);
-    localStorage.setItem(APP_PREFIX + 'stokMisir',     sMisir);
-    localStorage.setItem(APP_PREFIX + 'stokYem',       sYem);
-    localStorage.setItem(APP_PREFIX + 'stokSoya',      sSoya);
-    localStorage.setItem(APP_PREFIX + 'stokBugday',    sBugday);
-    localStorage.setItem(APP_PREFIX + 'stokKatki',     sKatki);
-    localStorage.setItem(APP_PREFIX + 'stokSaman',     sSaman);
-    localStorage.setItem(APP_PREFIX + 'stokArpaBirim', arpaBirim);
-    bulutaYedekleZamanla();
-
-    let arpaTorbaKgVal = parseFloat(document.getElementById('arpaTorbaKg').value) || 43;
-    let arpaKgOlarak   = (arpaBirim === 'torba') ? (sArpa * arpaTorbaKgVal) : sArpa;
-
-    function bitisTarihiBul(stokMiktari, gunlukTuketim, isim) {
-        let isimGuveli = escapeHTML(isim);
-        if (stokMiktari <= 0) return `<div class="stok-kalem stok-kirmizi"><div><strong>${isimGuveli}</strong><br><span style="color:var(--red); font-size:12px;">Stokta ürün yok</span></div></div>`;
-        if (gunlukTuketim <= 0) return `<div class="stok-kalem"><div><strong>${isimGuveli}</strong><br><span style="color:var(--text-muted); font-size:12px;">Rasyonda kullanılmıyor</span></div></div>`;
-
-        let kalanGun = Math.floor(stokMiktari / gunlukTuketim);
-        let tarih = new Date();
-        tarih.setDate(tarih.getDate() + kalanGun);
-        let tarihMetni = tarih.toLocaleDateString('tr-TR', { year: 'numeric', month: 'long', day: 'numeric' });
-        let sinif  = kalanGun <= 7 ? "stok-kirmizi" : "stok-yesil";
-        let uyari  = kalanGun <= 7 ? " · Kritik Seviye" : "";
-
-        return `
-            <div class="stok-kalem ${sinif}">
-                <div>
-                    <strong>${isimGuveli}</strong><span style="color:var(--red); font-size:11px; font-weight:700;">${uyari}</span><br>
-                    <span style="font-size:12px; color:var(--text-muted);">Kalan: <strong>${kalanGun} Gün</strong></span>
-                </div>
-                <div style="text-align:right; font-size:12.5px; font-weight:700; color:var(--text);">${tarihMetni}</div>
-            </div>`;
-    }
-
-    let html = `
-        ${bitisTarihiBul(arpaKgOlarak, gArpa,   "Arpa")}
-        ${bitisTarihiBul(sMisir,       gMisir,  "Mısır Flake")}
-        ${bitisTarihiBul(sYem,         gYem,    "Fabrika Yemi")}
-        ${bitisTarihiBul(sSoya,        gSoya,   "Soya Küspesi")}
-        ${bitisTarihiBul(sBugday,      gBugday, "Buğday")}
-        ${bitisTarihiBul(sKatki,       gKatki,  "Katkı / Premiks")}
-        ${bitisTarihiBul(sSaman,       gSaman,  "Saman")}
-    `;
-    let stokSonuc = document.getElementById('stokSonucAlani');
-    if (stokSonuc) { stokSonuc.innerHTML = html; stokSonuc.style.display = 'block'; }
+// ─── DİNAMİK STOK TAKİBİ ────────────────────────────────────────────────────
+function stokGirdiAlaniniCiz() {
+    let alan = document.getElementById('dinamikStokGirdiAlani');
+    if (!alan) return;
+    alan.innerHTML = '';
+    yemListesi.forEach(y => {
+        let kayitli = localStorage.getItem(APP_PREFIX + 'stok_' + y.id) || '';
+        let div = document.createElement('div');
+        div.className = 'form-group';
+        div.innerHTML = `
+            <label>${escapeHTML(y.ad)} (kg)</label>
+            <input type="number" id="stok_${escapeHTML(y.id)}" value="${escapeHTML(kayitli)}" placeholder="0" oninput="stokDegisti('${escapeHTML(y.id)}', this.value)">
+        `;
+        alan.appendChild(div);
+    });
 }
 
+function stokDegisti(yemId, val) {
+    localStorage.setItem(APP_PREFIX + 'stok_' + yemId, val);
+    stokGoster();
+    bulutaYedekleZamanla();
+}
+
+function stokGoster() {
+    let stokSonuc = document.getElementById('stokSonucAlani');
+    if (!stokSonuc) return;
+    let html = '';
+
+    yemListesi.forEach(y => {
+        let stokMiktari = parseFloat(localStorage.getItem(APP_PREFIX + 'stok_' + y.id)) || 0;
+        let gunlukTuketim = parseFloat(localStorage.getItem(APP_PREFIX + 'tuketim_' + y.id)) || 0;
+        let isim = escapeHTML(y.ad);
+
+        if (stokMiktari <= 0 && gunlukTuketim <= 0) return;
+
+        if (stokMiktari <= 0) {
+            html += `<div class="stok-kalem stok-kirmizi"><div><strong>${isim}</strong><br><span style="color:var(--red); font-size:12px;">Stokta ürün yok (Günlük tüketim: ${gunlukTuketim.toFixed(1)} kg)</span></div></div>`;
+        } else if (gunlukTuketim <= 0) {
+            html += `<div class="stok-kalem"><div><strong>${isim}</strong><br><span style="color:var(--text-muted); font-size:12px;">${stokMiktari} kg mevcut · Rasyonda kullanılmıyor</span></div></div>`;
+        } else {
+            let kalanGun = Math.floor(stokMiktari / gunlukTuketim);
+            let tarih = new Date(); tarih.setDate(tarih.getDate() + kalanGun);
+            let tarihMetni = tarih.toLocaleDateString('tr-TR', { year: 'numeric', month: 'long', day: 'numeric' });
+            let sinif = kalanGun <= 7 ? "stok-kirmizi" : "stok-yesil";
+            let uyari = kalanGun <= 7 ? " · Kritik Seviye" : "";
+            html += `
+                <div class="stok-kalem ${sinif}">
+                    <div>
+                        <strong>${isim}</strong><span style="color:var(--red); font-size:11px; font-weight:700;">${uyari}</span><br>
+                        <span style="font-size:12px; color:var(--text-muted);">Kalan: <strong>${kalanGun} Gün</strong> (${stokMiktari.toFixed(0)} kg)</span>
+                    </div>
+                    <div style="text-align:right; font-size:12.5px; font-weight:700; color:var(--text);">${tarihMetni}</div>
+                </div>`;
+        }
+    });
+
+    stokSonuc.innerHTML = html || '<p style="text-align:center; color:#64748b; font-size:13px;">Stok veya aktif rasyon tüketimi girilmedi.</p>';
+    stokSonuc.style.display = 'block';
+}
+
+// ─── SAĞLIK & ARINMA SÜRESİ ─────────────────────────────────────────────────
 function saglikPatokGuncelle() {
     let select = document.getElementById('saglikPatokSec');
     if (!select) return;
@@ -1060,45 +1354,391 @@ function saglikPatokGuncelle() {
         select.appendChild(option);
     }
 }
+
 function saglikKaydet() {
     let pNo = document.getElementById('saglikPatokSec').value;
     let tarih = document.getElementById('saglikTarih').value;
     let ilac = document.getElementById('saglikIlac').value.trim();
     let doz = document.getElementById('saglikDoz').value.trim() || '-';
+    let arinma = parseInt(document.getElementById('saglikArinma').value) || 0;
     if (!tarih || !ilac) { alert("Lütfen Tarih ve İlaç/Aşı Adı giriniz!"); return; }
+
     let kayitlar = JSON.parse(localStorage.getItem(APP_PREFIX + 'saglik')) || [];
-    kayitlar.push({ id: Date.now(), patok: String(pNo), tarih: tarih, ilac: ilac, doz: doz });
+    kayitlar.push({ id: Date.now(), patok: String(pNo), tarih, ilac, doz, arinma });
     localStorage.setItem(APP_PREFIX + 'saglik', JSON.stringify(kayitlar));
-    document.getElementById('saglikIlac').value = ''; document.getElementById('saglikDoz').value = '';
+    document.getElementById('saglikIlac').value = '';
+    document.getElementById('saglikDoz').value = '';
+    document.getElementById('saglikArinma').value = '0';
     saglikListele();
+    hesapla();
     bulutaYedekleZamanla();
 }
+
 function saglikListele() {
     let kayitlar = JSON.parse(localStorage.getItem(APP_PREFIX + 'saglik')) || [];
     let gecmisDiv = document.getElementById('saglikGecmisi');
     if (!gecmisDiv) return;
     if (kayitlar.length === 0) { gecmisDiv.innerHTML = '<p style="text-align:center; color:#64748b; font-size:13px;">Henüz kayıtlı bir aşı/ilaç bulunmuyor.</p>'; return; }
+
     kayitlar.sort((a, b) => new Date(b.tarih) - new Date(a.tarih));
-    let tablo = document.createElement('table'); tablo.className = 'saglik-tablo';
-    tablo.innerHTML = `<tr><th>Patok</th><th>Tarih</th><th>İlaç/Aşı</th><th>Doz</th><th>İşlem</th></tr>`;
+    let bugun = new Date(); bugun.setHours(0,0,0,0);
+
+    let tablo = document.createElement('table'); tablo.className = 'saglik-tablo'; tablo.style.minWidth = '540px';
+    tablo.innerHTML = `<tr><th>Patok</th><th>Tarih</th><th>İlaç/Aşı</th><th>Doz</th><th>Arınma Durumu</th><th>İşlem</th></tr>`;
     kayitlar.forEach(k => {
+        let arinmaStr = '<span style="color:#64748b;">Yok</span>';
+        let arinmaGun = parseInt(k.arinma) || 0;
+        if (arinmaGun > 0) {
+            let bitis = new Date(k.tarih); bitis.setHours(0,0,0,0);
+            bitis.setDate(bitis.getDate() + arinmaGun);
+            let kalan = Math.ceil((bitis - bugun) / (1000 * 60 * 60 * 24));
+            if (kalan > 0) {
+                arinmaStr = `<span style="color:var(--red); font-weight:700;">${kalan} gün kaldı (${bitis.toLocaleDateString('tr-TR')})</span>`;
+            } else {
+                arinmaStr = `<span style="color:var(--brand); font-weight:600;">Tamamlandı</span>`;
+            }
+        }
         let tr = document.createElement('tr');
-        tr.innerHTML = `<td><strong>P-${escapeHTML(String(k.patok))}</strong></td><td>${escapeHTML(new Date(k.tarih).toLocaleDateString('tr-TR'))}</td><td>${escapeHTML(k.ilac)}</td><td>${escapeHTML(k.doz)}</td><td></td>`;
+        tr.innerHTML = `<td><strong>P-${escapeHTML(String(k.patok))}</strong></td><td>${new Date(k.tarih).toLocaleDateString('tr-TR')}</td><td>${escapeHTML(k.ilac)}</td><td>${escapeHTML(k.doz)}</td><td>${arinmaStr}</td><td></td>`;
         let silBtn = document.createElement('button'); silBtn.type = 'button'; silBtn.className = 'btn-kucuk-sil'; silBtn.textContent = 'Sil';
-        silBtn.addEventListener('click', function() { saglikSil(k.id); });
+        silBtn.addEventListener('click', () => saglikSil(k.id));
         tr.querySelector('td:last-child').appendChild(silBtn); tablo.appendChild(tr);
     });
     gecmisDiv.innerHTML = ''; gecmisDiv.appendChild(tablo);
 }
+
 function saglikSil(id) {
     if (!confirm("Bu sağlık kaydını silmek istediğinize emin misiniz?")) return;
     let kayitlar = JSON.parse(localStorage.getItem(APP_PREFIX + 'saglik')) || [];
     kayitlar = kayitlar.filter(k => k.id !== id);
     localStorage.setItem(APP_PREFIX + 'saglik', JSON.stringify(kayitlar));
     saglikListele();
+    hesapla();
     bulutaYedekleZamanla();
 }
 
+// ─── GİDERLER & CARİ TAKİBİ ─────────────────────────────────────────────────
+function giderEkle() {
+    let tarih = document.getElementById('giderTarih').value;
+    let kategori = document.getElementById('giderKategori').value;
+    let aciklama = document.getElementById('giderAciklama').value.trim();
+    let tutar = parseFloat(document.getElementById('giderTutar').value);
+    if (!tarih || !aciklama || isNaN(tutar) || tutar <= 0) { alert("Lütfen Tarih, Açıklama ve geçerli bir Tutar giriniz!"); return; }
+
+    let giderler = JSON.parse(localStorage.getItem(APP_PREFIX + 'giderler')) || [];
+    giderler.push({ id: Date.now(), tarih, kategori, aciklama, tutar });
+    localStorage.setItem(APP_PREFIX + 'giderler', JSON.stringify(giderler));
+    document.getElementById('giderAciklama').value = '';
+    document.getElementById('giderTutar').value = '';
+    giderListele();
+    hesapla();
+    bulutaYedekleZamanla();
+}
+
+function giderListele() {
+    let giderler = JSON.parse(localStorage.getItem(APP_PREFIX + 'giderler')) || [];
+    let listeAlan = document.getElementById('giderListesi');
+    let ozetAlan = document.getElementById('giderOzetAlani');
+    if (giderler.length === 0) { listeAlan.innerHTML = '<p style="text-align:center; color:#64748b; font-size:13px;">Henüz kaydedilmiş bir gider bulunmuyor.</p>'; ozetAlan.style.display = 'none'; return; }
+
+    giderler.sort((a, b) => new Date(b.tarih) - new Date(a.tarih));
+    let toplamGider = 0;
+    let tablo = document.createElement('table'); tablo.className = 'saglik-tablo'; tablo.style.minWidth = '500px';
+    tablo.innerHTML = `<tr><th>Tarih</th><th>Kategori</th><th>Açıklama</th><th>Tutar</th><th>İşlem</th></tr>`;
+    giderler.forEach(g => {
+        toplamGider += g.tutar;
+        let tr = document.createElement('tr');
+        tr.innerHTML = `<td>${new Date(g.tarih).toLocaleDateString('tr-TR')}</td><td><strong>${escapeHTML(g.kategori)}</strong></td><td>${escapeHTML(g.aciklama)}</td><td style="color:var(--red); font-weight:700;">${g.tutar.toLocaleString('tr-TR')} ₺</td><td></td>`;
+        let silBtn = document.createElement('button'); silBtn.type = 'button'; silBtn.className = 'btn-kucuk-sil'; silBtn.textContent = 'Sil';
+        silBtn.addEventListener('click', () => giderSil(g.id));
+        tr.querySelector('td:last-child').appendChild(silBtn); tablo.appendChild(tr);
+    });
+    listeAlan.innerHTML = ''; listeAlan.appendChild(tablo);
+    ozetAlan.innerHTML = `<strong>Çiftlik Toplam Gideri:</strong> <span style="color:var(--red); font-size:18px; font-weight:800;">${toplamGider.toLocaleString('tr-TR')} ₺</span>`;
+    ozetAlan.style.display = 'block';
+}
+
+function giderSil(id) {
+    if (!confirm("Bu gider kalemini silmek istediğinize emin misiniz?")) return;
+    let giderler = JSON.parse(localStorage.getItem(APP_PREFIX + 'giderler')) || [];
+    giderler = giderler.filter(g => g.id !== id);
+    localStorage.setItem(APP_PREFIX + 'giderler', JSON.stringify(giderler));
+    giderListele();
+    hesapla();
+    bulutaYedekleZamanla();
+}
+
+function cariEkle() {
+    let kisi = document.getElementById('cariKisi').value.trim();
+    let tur = document.getElementById('cariTur').value;
+    let tutar = parseFloat(document.getElementById('cariTutar').value);
+    let vade = document.getElementById('cariVade').value;
+    let aciklama = document.getElementById('cariAciklama').value.trim() || '-';
+    if (!kisi || isNaN(tutar) || tutar <= 0) { alert("Lütfen Kişi/Firma adı ve geçerli bir Tutar giriniz!"); return; }
+
+    let cariler = JSON.parse(localStorage.getItem(APP_PREFIX + 'cariler')) || [];
+    cariler.push({ id: Date.now(), kisi, tur, tutar, vade, aciklama, odendi: false });
+    localStorage.setItem(APP_PREFIX + 'cariler', JSON.stringify(cariler));
+    document.getElementById('cariKisi').value = '';
+    document.getElementById('cariTutar').value = '';
+    document.getElementById('cariAciklama').value = '';
+    cariListele();
+    bulutaYedekleZamanla();
+}
+
+function cariDurumDegistir(id) {
+    let cariler = JSON.parse(localStorage.getItem(APP_PREFIX + 'cariler')) || [];
+    let c = cariler.find(item => item.id === id);
+    if (c) c.odendi = !c.odendi;
+    localStorage.setItem(APP_PREFIX + 'cariler', JSON.stringify(cariler));
+    cariListele();
+    bulutaYedekleZamanla();
+}
+
+function cariSil(id) {
+    if (!confirm("Bu cari kaydı silmek istediğinize emin misiniz?")) return;
+    let cariler = JSON.parse(localStorage.getItem(APP_PREFIX + 'cariler')) || [];
+    cariler = cariler.filter(c => c.id !== id);
+    localStorage.setItem(APP_PREFIX + 'cariler', JSON.stringify(cariler));
+    cariListele();
+    bulutaYedekleZamanla();
+}
+
+function cariListele() {
+    let cariler = JSON.parse(localStorage.getItem(APP_PREFIX + 'cariler')) || [];
+    let listeAlan = document.getElementById('cariListesi');
+    let ozetAlan = document.getElementById('cariOzetAlani');
+    if (!listeAlan || !ozetAlan) return;
+
+    if (cariler.length === 0) {
+        listeAlan.innerHTML = '<p style="text-align:center; color:#64748b; font-size:13px;">Henüz cari (alacak/verecek) kaydı bulunmuyor.</p>';
+        ozetAlan.style.display = 'none';
+        return;
+    }
+
+    cariler.sort((a, b) => (a.odendi === b.odendi) ? (new Date(a.vade || 0) - new Date(b.vade || 0)) : (a.odendi ? 1 : -1));
+    let acikAlacak = 0, acikVerecek = 0;
+
+    let tablo = document.createElement('table'); tablo.className = 'saglik-tablo'; tablo.style.minWidth = '600px';
+    tablo.innerHTML = `<tr><th>Kişi / Firma</th><th>Tür</th><th>Tutar</th><th>Vade</th><th>Durum</th><th>İşlem</th></tr>`;
+    cariler.forEach(c => {
+        if (!c.odendi) {
+            if (c.tur === 'Alacak') acikAlacak += c.tutar;
+            else acikVerecek += c.tutar;
+        }
+        let tr = document.createElement('tr');
+        if (c.odendi) tr.style.opacity = '0.55';
+        let turRenk = c.tur === 'Alacak' ? 'var(--brand)' : 'var(--red)';
+        tr.innerHTML = `
+            <td><strong>${escapeHTML(c.kisi)}</strong><br><span style="font-size:11px; color:#64748b;">${escapeHTML(c.aciklama)}</span></td>
+            <td style="color:${turRenk}; font-weight:700;">${escapeHTML(c.tur)}</td>
+            <td style="font-weight:700;">${c.tutar.toLocaleString('tr-TR')} ₺</td>
+            <td>${c.vade ? new Date(c.vade).toLocaleDateString('tr-TR') : '-'}</td>
+            <td>${c.odendi ? '<span style="color:var(--brand); font-weight:700;">Ödendi</span>' : '<span style="color:var(--amber); font-weight:700;">Açık</span>'}</td>
+            <td style="display:flex; gap:5px;"></td>
+        `;
+        let td = tr.querySelector('td:last-child');
+        let okBtn = document.createElement('button');
+        okBtn.type = 'button'; okBtn.className = 'btn-kucuk-yesil';
+        okBtn.textContent = c.odendi ? 'Geri Al' : 'Ödendi';
+        okBtn.addEventListener('click', () => cariDurumDegistir(c.id));
+        td.appendChild(okBtn);
+
+        let silBtn = document.createElement('button');
+        silBtn.type = 'button'; silBtn.className = 'btn-kucuk-sil'; silBtn.textContent = 'Sil';
+        silBtn.addEventListener('click', () => cariSil(c.id));
+        td.appendChild(silBtn);
+        tablo.appendChild(tr);
+    });
+
+    listeAlan.innerHTML = ''; listeAlan.appendChild(tablo);
+    let netCari = acikAlacak - acikVerecek;
+    ozetAlan.innerHTML = `
+        <div class="metric-grid-3" style="margin-bottom:0;">
+            <div class="metric-box"><div class="metric-box-label">Açık Alacak</div><div class="metric-box-val" style="color:var(--brand);">${paraFormat(acikAlacak)} ₺</div></div>
+            <div class="metric-box"><div class="metric-box-label">Açık Verecek</div><div class="metric-box-val" style="color:var(--red);">${paraFormat(acikVerecek)} ₺</div></div>
+            <div class="metric-box"><div class="metric-box-label">Net Cari Bakiye</div><div class="metric-box-val" style="color:${netCari >= 0 ? 'var(--brand)' : 'var(--red)'};">${netCari >= 0 ? '+' : ''}${paraFormat(netCari)} ₺</div></div>
+        </div>
+    `;
+    ozetAlan.style.display = 'block';
+}
+
+// ─── GÖRSEL GRAFİKLER (SAF SVG / HTML — %100 OFFLINE) ────────────────────────
+function grafikPatokDropdownDoldur() {
+    let sel = document.getElementById('grafikPatokSec');
+    if (!sel) return;
+    let onceki = sel.value;
+    sel.innerHTML = '';
+    for (let i = 1; i <= patokSayisi; i++) {
+        let opt = document.createElement('option');
+        opt.value = i; opt.text = 'Patok ' + i;
+        sel.appendChild(opt);
+    }
+    if (onceki && parseInt(onceki) <= patokSayisi) sel.value = onceki;
+}
+
+function grafikleriCiz() {
+    grafikPatokDropdownDoldur();
+
+    // 1) Patok Bazlı Maliyet vs Tahmini Gelir
+    let mgDiv = document.getElementById('grafikMaliyetGelir');
+    let patoklar = Object.values(sonHesaplananPatoklar).filter(p => p.sayi > 0);
+    if (patoklar.length === 0) {
+        mgDiv.innerHTML = '<p style="font-size:12.5px; color:var(--text-muted);">Grafik için en az bir patokta hayvan sayısı ve canlı kilo giriniz.</p>';
+    } else {
+        let maxVal = Math.max(...patoklar.map(p => Math.max(p.guncelMaliyet, p.netSatisDegeri)), 1);
+        let html = '';
+        patoklar.forEach(p => {
+            let mW = Math.min(100, (p.guncelMaliyet / maxVal) * 100);
+            let gW = Math.min(100, (p.netSatisDegeri / maxVal) * 100);
+            html += `
+                <div style="margin-bottom:14px; padding-bottom:10px; border-bottom:1px solid var(--border);">
+                    <div style="font-weight:700; font-size:13px; margin-bottom:6px;">Patok ${p.pId} (${p.sayi} Baş · ${p.kg.toFixed(0)} kg)</div>
+                    <div class="chart-bar-wrap" style="margin-bottom:6px;">
+                        <div class="chart-bar-header"><span style="color:var(--red);">Maliyet</span><span>${paraFormat(p.guncelMaliyet)} ₺</span></div>
+                        <div class="chart-bar-track"><div class="chart-bar-fill" style="width:${mW}%; background:var(--red);"></div></div>
+                    </div>
+                    <div class="chart-bar-wrap" style="margin-bottom:0;">
+                        <div class="chart-bar-header"><span style="color:var(--brand);">Tahmini Gelir</span><span>${paraFormat(p.netSatisDegeri)} ₺</span></div>
+                        <div class="chart-bar-track"><div class="chart-bar-fill" style="width:${gW}%; background:var(--brand);"></div></div>
+                    </div>
+                </div>
+            `;
+        });
+        mgDiv.innerHTML = html;
+    }
+
+    // 2) Tartım Büyüme Eğrisi (SVG)
+    let tDiv = document.getElementById('grafikTartimEgrisi');
+    let pId = parseInt(document.getElementById('grafikPatokSec')?.value) || 1;
+    let tartimlar = JSON.parse(localStorage.getItem(APP_PREFIX + 'tartim_p' + pId)) || [];
+    let hedefKg = parseFloat(document.getElementById('p' + pId + '_hedef')?.value) || 0;
+
+    if (tartimlar.length < 2) {
+        tDiv.innerHTML = '<p style="font-size:12.5px; color:var(--text-muted);">Büyüme eğrisi için seçili patoğa en az 2 kantar tartımı ekleyin.</p>';
+    } else {
+        tartimlar.sort((a, b) => new Date(a.tarih) - new Date(b.tarih));
+        let W = 520, H = 200, pad = 34;
+        let minKg = Math.min(...tartimlar.map(t => t.kg)) * 0.92;
+        let maxKg = Math.max(...tartimlar.map(t => t.kg), hedefKg) * 1.05;
+        let range = Math.max(1, maxKg - minKg);
+
+        let pts = tartimlar.map((t, idx) => {
+            let x = pad + (idx / (tartimlar.length - 1)) * (W - pad * 2);
+            let y = H - pad - ((t.kg - minKg) / range) * (H - pad * 2);
+            return { x, y, kg: t.kg, tarih: new Date(t.tarih).toLocaleDateString('tr-TR', { day: '2-digit', month: '2-digit' }) };
+        });
+
+        let polyline = pts.map(p => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' ');
+        let hedefLine = '';
+        if (hedefKg > 0) {
+            let hy = H - pad - ((hedefKg - minKg) / range) * (H - pad * 2);
+            hedefLine = `
+                <line x1="${pad}" y1="${hy}" x2="${W - pad}" y2="${hy}" stroke="#7c3aed" stroke-dasharray="5,4" stroke-width="1.5"/>
+                <text x="${W - pad}" y="${hy - 5}" text-anchor="end" font-size="10" fill="#7c3aed" font-weight="700">Hedef: ${hedefKg} kg</text>
+            `;
+        }
+
+        let dots = pts.map(p => `
+            <circle cx="${p.x}" cy="${p.y}" r="4.5" fill="#059669" stroke="#fff" stroke-width="1.5"/>
+            <text x="${p.x}" y="${p.y - 9}" text-anchor="middle" font-size="10" fill="#0f172a" font-weight="700">${p.kg}</text>
+            <text x="${p.x}" y="${H - 10}" text-anchor="middle" font-size="9.5" fill="#64748b">${p.tarih}</text>
+        `).join('');
+
+        tDiv.innerHTML = `
+            <svg viewBox="0 0 ${W} ${H}" style="width:100%; height:auto; background:var(--surface-soft); border-radius:10px; border:1px solid var(--border);">
+                <line x1="${pad}" y1="${H - pad}" x2="${W - pad}" y2="${H - pad}" stroke="#cbd5e1" stroke-width="1"/>
+                ${hedefLine}
+                <polyline fill="none" stroke="#059669" stroke-width="2.5" points="${polyline}"/>
+                ${dots}
+            </svg>
+        `;
+    }
+
+    // 3) Gider Dağılımı
+    let gDiv = document.getElementById('grafikGiderDagilimi');
+    let giderler = JSON.parse(localStorage.getItem(APP_PREFIX + 'giderler')) || [];
+    if (giderler.length === 0) {
+        gDiv.innerHTML = '<p style="font-size:12.5px; color:var(--text-muted);">Gider dağılımı için Gider & Cari sekmesinden kayıt ekleyin.</p>';
+    } else {
+        let katMap = {};
+        let toplam = 0;
+        giderler.forEach(g => {
+            katMap[g.kategori] = (katMap[g.kategori] || 0) + g.tutar;
+            toplam += g.tutar;
+        });
+        let renkler = ['#2563eb', '#059669', '#d97706', '#7c3aed', '#dc2626'];
+        let html = '';
+        Object.keys(katMap).sort((a, b) => katMap[b] - katMap[a]).forEach((kat, idx) => {
+            let yuzde = (katMap[kat] / toplam) * 100;
+            html += `
+                <div class="chart-bar-wrap">
+                    <div class="chart-bar-header"><span>${escapeHTML(kat)}</span><span>${paraFormat(katMap[kat])} ₺ (%${yuzde.toFixed(1)})</span></div>
+                    <div class="chart-bar-track"><div class="chart-bar-fill" style="width:${yuzde}%; background:${renkler[idx % renkler.length]};"></div></div>
+                </div>
+            `;
+        });
+        gDiv.innerHTML = html;
+    }
+}
+
+// ─── WHATSAPP & PDF ÖZET ÇIKTISI ────────────────────────────────────────────
+function patokWhatsAppPaylas(pId) {
+    let p = sonHesaplananPatoklar[pId];
+    if (!p) { alert("Özet için önce patokta hayvan sayısı ve canlı kilo giriniz."); return; }
+    let metin = `*${aktifIsletme.ad} — Patok ${pId} Özeti*\n` +
+        `• Hayvan: ${p.sayi} Baş (Ort. ${p.kg.toFixed(1)} kg)\n` +
+        `• İçerideki Süre: ${p.iceridekiGun} Gün\n` +
+        `• Günlük Yem: ${p.hbMaliyet.toFixed(2)} ₺/baş (Toplam: ${p.ptMaliyet.toFixed(0)} ₺/gün)\n` +
+        `• Rasyon: HP %${p.rasyonHP.toFixed(1)} | ME ${p.rasyonME.toFixed(2)} | KMT ${p.toplamKM.toFixed(2)} kg\n` +
+        `• Net Satılabilir Et: ${p.netEtKg.toFixed(1)} kg\n` +
+        `• Güncel Maliyet: ${paraFormat(p.guncelMaliyet)} ₺/baş\n` +
+        `• Başabaş Kesim Fiyatı: ${p.basabasFiyat.toFixed(2)} TL/kg\n` +
+        `• Bugünkü Net Kâr/Zarar: ${p.tahminiKarZarar >= 0 ? '+' : ''}${paraFormat(p.tahminiKarZarar)} ₺/baş`;
+
+    let url = 'https://wa.me/?text=' + encodeURIComponent(metin);
+    window.open(url, '_blank');
+}
+
+function patokPdfYazdir(pId) {
+    let p = sonHesaplananPatoklar[pId];
+    if (!p) { alert("Rapor için önce patokta hayvan sayısı ve canlı kilo giriniz."); return; }
+    let yazdir = document.getElementById('yazdirAlani');
+    yazdir.innerHTML = `
+        <h2 style="margin-bottom:4px;">${escapeHTML(aktifIsletme.ad)} — Patok ${pId} Raporu</h2>
+        <p style="font-size:12px; color:#555; margin-top:0;">Tarih: ${new Date().toLocaleDateString('tr-TR')}</p>
+        <hr>
+        <table style="width:100%; border-collapse:collapse; font-size:13px; margin-top:12px;">
+            <tr><td style="padding:8px; border:1px solid #ccc;"><strong>Hayvan Sayısı</strong></td><td style="padding:8px; border:1px solid #ccc;">${p.sayi} Baş</td></tr>
+            <tr><td style="padding:8px; border:1px solid #ccc;"><strong>Mevcut / Hedef Canlı Kilo</strong></td><td style="padding:8px; border:1px solid #ccc;">${p.kg.toFixed(1)} kg / ${p.hedef || '-'} kg</td></tr>
+            <tr><td style="padding:8px; border:1px solid #ccc;"><strong>İçerideki Süre</strong></td><td style="padding:8px; border:1px solid #ccc;">${p.iceridekiGun} Gün</td></tr>
+            <tr><td style="padding:8px; border:1px solid #ccc;"><strong>Günlük Yem Maliyeti</strong></td><td style="padding:8px; border:1px solid #ccc;">${p.hbMaliyet.toFixed(2)} ₺/baş (Patok: ${p.ptMaliyet.toFixed(2)} ₺/gün)</td></tr>
+            <tr><td style="padding:8px; border:1px solid #ccc;"><strong>Rasyon Değerleri</strong></td><td style="padding:8px; border:1px solid #ccc;">HP %${p.rasyonHP.toFixed(1)} · ME ${p.rasyonME.toFixed(2)} Mcal · KMT ${p.toplamKM.toFixed(2)} kg</td></tr>
+            <tr><td style="padding:8px; border:1px solid #ccc;"><strong>Net Satılabilir Karkas</strong></td><td style="padding:8px; border:1px solid #ccc;">${p.netEtKg.toFixed(1)} kg (Değer: ${paraFormat(p.netSatisDegeri)} ₺)</td></tr>
+            <tr><td style="padding:8px; border:1px solid #ccc;"><strong>Güncel Toplam Maliyet</strong></td><td style="padding:8px; border:1px solid #ccc;">${paraFormat(p.guncelMaliyet)} ₺/baş</td></tr>
+            <tr><td style="padding:8px; border:1px solid #ccc;"><strong>Başabaş Kesim Fiyatı</strong></td><td style="padding:8px; border:1px solid #ccc;"><strong>${p.basabasFiyat.toFixed(2)} TL/kg</strong></td></tr>
+            <tr><td style="padding:8px; border:1px solid #ccc;"><strong>Tahmini Net Kâr / Zarar</strong></td><td style="padding:8px; border:1px solid #ccc;"><strong>${p.tahminiKarZarar >= 0 ? '+' : ''}${paraFormat(p.tahminiKarZarar)} ₺/baş</strong></td></tr>
+        </table>
+    `;
+    window.print();
+}
+
+function kesimWhatsAppPaylas(kayitId) {
+    let kayitlar = JSON.parse(localStorage.getItem(APP_PREFIX + 'kesimler')) || [];
+    let k = kayitlar.find(x => String(x.id) === String(kayitId));
+    if (!k) return;
+    let metin = `*${aktifIsletme.ad} — Kesim Özeti*\n` +
+        `• Grup: ${k.isim}\n` +
+        `• Tarih: ${new Date(k.tarih).toLocaleDateString('tr-TR')}\n` +
+        `• Hayvan: ${k.sayi} Baş (Ort. Karkas: ${k.karkas.toFixed(1)} kg)\n` +
+        `• Kesim Fiyatı: ${k.fiyat.toLocaleString('tr-TR')} ₺/kg\n` +
+        `• Toplam Ciro: ${paraFormat(k.ciro)} ₺\n` +
+        `• Toplam Maliyet: ${paraFormat(k.maliyet)} ₺\n` +
+        `• Net Kâr/Zarar: ${k.kar >= 0 ? '+' : ''}${paraFormat(k.kar)} ₺`;
+    window.open('https://wa.me/?text=' + encodeURIComponent(metin), '_blank');
+}
+
+// ─── DAMIZLIK MODÜLÜ FONKSİYONLARI ──────────────────────────────────────────
 function inekEkle() {
     let kupe = document.getElementById('inekKupe').value.trim();
     let laktasyon = document.getElementById('inekLaktasyon').value;
@@ -1114,6 +1754,7 @@ function inekEkle() {
     inekListele(); tohumlamaInekDoldur();
     bulutaYedekleZamanla();
 }
+
 function inekListele() {
     let inekler = JSON.parse(localStorage.getItem(APP_PREFIX + 'inekler')) || [];
     let listeAlan = document.getElementById('inekListesiAlan'); let ozetAlan = document.getElementById('sutOzetAlan');
@@ -1126,7 +1767,7 @@ function inekListele() {
         let tr = document.createElement('tr');
         tr.innerHTML = `<td><strong>${escapeHTML(inek.kupe)}</strong></td><td>${escapeHTML(inek.laktasyon || '-')}</td><td>${escapeHTML(inek.durum)}</td><td><strong style="color:var(--brand);">${inek.durum === 'Sağmal' ? escapeHTML(String(inek.sut)) + ' Lt' : '-'}</strong></td><td></td>`;
         let silBtn = document.createElement('button'); silBtn.type = 'button'; silBtn.className = 'btn-kucuk-sil'; silBtn.textContent = 'Sil';
-        silBtn.addEventListener('click', function() { inekSil(inek.kupe); });
+        silBtn.addEventListener('click', () => inekSil(inek.kupe));
         tr.querySelector('td:last-child').appendChild(silBtn); tablo.appendChild(tr);
     });
     listeAlan.innerHTML = ''; listeAlan.appendChild(tablo);
@@ -1134,6 +1775,7 @@ function inekListele() {
     ozetAlan.innerHTML = `<strong>Sürü Süt Özeti:</strong> ${inekler.length} Baş · Sağmal: ${sagmalSayisi} Baş<br><strong>Toplam Günlük Süt: <span style="color:var(--brand); font-size:16px;">${toplamSut} Litre</span></strong> · Ort: ${ortalama} Lt/baş`;
     ozetAlan.style.display = 'block';
 }
+
 function inekSil(kupe) {
     if (confirm(kupe + " numaralı hayvanı sürüden silmek istediğinize emin misiniz?")) {
         let inekler = JSON.parse(localStorage.getItem(APP_PREFIX + 'inekler')) || [];
@@ -1143,6 +1785,7 @@ function inekSil(kupe) {
         bulutaYedekleZamanla();
     }
 }
+
 function tohumlamaInekDoldur() {
     let inekler = JSON.parse(localStorage.getItem(APP_PREFIX + 'inekler')) || [];
     let select = document.getElementById('tohumlamaInekSec');
@@ -1152,6 +1795,7 @@ function tohumlamaInekDoldur() {
         let opt = document.createElement('option'); opt.value = inek.kupe; opt.text = inek.kupe + (inek.durum === 'Sağmal' ? ' (Sağmal)' : ' (Kuru/Düve)'); select.appendChild(opt);
     });
 }
+
 function tohumlamaEkle() {
     let kupe = document.getElementById('tohumlamaInekSec').value;
     let tarih = document.getElementById('tohumTarihi').value;
@@ -1163,6 +1807,7 @@ function tohumlamaEkle() {
     tohumlamaListele();
     bulutaYedekleZamanla();
 }
+
 function tohumlamaListele() {
     let kayitlar = JSON.parse(localStorage.getItem(APP_PREFIX + 'tohumlama')) || [];
     let listeAlan = document.getElementById('tohumlamaListesiAlan');
@@ -1181,11 +1826,12 @@ function tohumlamaListele() {
         let tr = document.createElement('tr'); tr.style.cssText = bgRenk;
         tr.innerHTML = `<td><strong>${escapeHTML(k.kupe)}</strong></td><td>${tTarih.toLocaleDateString('tr-TR')}</td><td>${escapeHTML(k.sperma || '-')}</td><td style="font-weight:700; color:var(--purple);">${dogumTarih.toLocaleDateString('tr-TR')}</td><td>${durumMetni}</td><td></td>`;
         let silBtn = document.createElement('button'); silBtn.type = 'button'; silBtn.className = 'btn-kucuk-sil'; silBtn.textContent = 'Sil';
-        silBtn.addEventListener('click', function() { tohumlamaSil(k.id); });
+        silBtn.addEventListener('click', () => tohumlamaSil(k.id));
         tr.querySelector('td:last-child').appendChild(silBtn); tablo.appendChild(tr);
     });
     listeAlan.innerHTML = ''; listeAlan.appendChild(tablo);
 }
+
 function tohumlamaSil(id) {
     if (confirm("Bu tohumlama kaydını silmek istediğinize emin misiniz?")) {
         let kayitlar = JSON.parse(localStorage.getItem(APP_PREFIX + 'tohumlama')) || [];
@@ -1195,45 +1841,7 @@ function tohumlamaSil(id) {
         bulutaYedekleZamanla();
     }
 }
-function giderEkle() {
-    let tarih = document.getElementById('giderTarih').value; let kategori = document.getElementById('giderKategori').value;
-    let aciklama = document.getElementById('giderAciklama').value.trim(); let tutar = parseFloat(document.getElementById('giderTutar').value);
-    if (!tarih || !aciklama || isNaN(tutar) || tutar <= 0) { alert("Lütfen Tarih, Açıklama ve geçerli bir Tutar giriniz!"); return; }
-    let giderler = JSON.parse(localStorage.getItem(APP_PREFIX + 'giderler')) || [];
-    giderler.push({ id: Date.now(), tarih, kategori, aciklama, tutar });
-    localStorage.setItem(APP_PREFIX + 'giderler', JSON.stringify(giderler));
-    document.getElementById('giderAciklama').value = ''; document.getElementById('giderTutar').value = '';
-    giderListele();
-    hesapla();
-    bulutaYedekleZamanla();
-}
-function giderListele() {
-    let giderler = JSON.parse(localStorage.getItem(APP_PREFIX + 'giderler')) || [];
-    let listeAlan = document.getElementById('giderListesi'); let ozetAlan = document.getElementById('giderOzetAlani');
-    if (giderler.length === 0) { listeAlan.innerHTML = '<p style="text-align:center; color:#64748b; font-size:13px;">Henüz kaydedilmiş bir gider bulunmuyor.</p>'; ozetAlan.style.display = 'none'; return; }
-    giderler.sort((a, b) => new Date(b.tarih) - new Date(a.tarih));
-    let toplamGider = 0;
-    let tablo = document.createElement('table'); tablo.className = 'saglik-tablo'; tablo.style.minWidth = '500px';
-    tablo.innerHTML = `<tr><th>Tarih</th><th>Kategori</th><th>Açıklama</th><th>Tutar</th><th>İşlem</th></tr>`;
-    giderler.forEach(g => {
-        toplamGider += g.tutar; let tr = document.createElement('tr');
-        tr.innerHTML = `<td>${new Date(g.tarih).toLocaleDateString('tr-TR')}</td><td><strong>${escapeHTML(g.kategori)}</strong></td><td>${escapeHTML(g.aciklama)}</td><td style="color:var(--red); font-weight:700;">${g.tutar.toLocaleString('tr-TR')} ₺</td><td></td>`;
-        let silBtn = document.createElement('button'); silBtn.type = 'button'; silBtn.className = 'btn-kucuk-sil'; silBtn.textContent = 'Sil';
-        silBtn.addEventListener('click', function() { giderSil(g.id); });
-        tr.querySelector('td:last-child').appendChild(silBtn); tablo.appendChild(tr);
-    });
-    listeAlan.innerHTML = ''; listeAlan.appendChild(tablo);
-    ozetAlan.innerHTML = `<strong>Çiftlik Toplam Gideri:</strong> <span style="color:var(--red); font-size:18px; font-weight:800;">${toplamGider.toLocaleString('tr-TR')} ₺</span>`; ozetAlan.style.display = 'block';
-}
-function giderSil(id) {
-    if (confirm("Bu gider kalemini silmek istediğinize emin misiniz?")) {
-        let giderler = JSON.parse(localStorage.getItem(APP_PREFIX + 'giderler')) || [];
-        giderler = giderler.filter(g => g.id !== id); localStorage.setItem(APP_PREFIX + 'giderler', JSON.stringify(giderler));
-        giderListele();
-        hesapla();
-        bulutaYedekleZamanla();
-    }
-}
+
 function damizlikRasyonHesapla() {
     let fSutYemi = (parseFloat(document.getElementById('fiyatSutYemi').value) || 0) / 50;
     let fSilaj = (parseFloat(document.getElementById('fiyatSilaj').value) || 0) / 1000;
@@ -1262,6 +1870,7 @@ function damizlikRasyonHesapla() {
         sonucDiv.style.display = 'block';
     } else { sonucDiv.style.display = 'none'; }
 }
+
 function sutSatisKaydet() {
     let tarih = document.getElementById('sutSatisTarih').value;
     let toplamLt = parseFloat(document.getElementById('sutSatisToplam').value) || 0;
@@ -1275,6 +1884,7 @@ function sutSatisKaydet() {
     document.getElementById('sutSatisToplam').value = ''; document.getElementById('sutMandiraLt').value = ''; document.getElementById('sutPerakendeLt').value = ''; sutSatisListele();
     bulutaYedekleZamanla();
 }
+
 function sutSatisListele() {
     let kayitlar = JSON.parse(localStorage.getItem(APP_PREFIX + 'sutSatis')) || [];
     let listeAlan = document.getElementById('sutSatisListesi'); let ozetAlan = document.getElementById('sutSatisOzetAlani');
@@ -1288,13 +1898,14 @@ function sutSatisListele() {
         let tr = document.createElement('tr');
         tr.innerHTML = `<td>${new Date(k.tarih).toLocaleDateString('tr-TR')}</td><td><strong>${k.toplamLt} Lt</strong><br><span style="font-size:10.5px; color:#64748b;">Zayiat: ${k.zayiat} Lt</span></td><td>${k.m_gelir.toLocaleString('tr-TR')} ₺<br><span style="font-size:10.5px; color:#64748b;">(${k.m_lt} Lt × ${k.m_fiyat} ₺)</span></td><td>${k.p_gelir.toLocaleString('tr-TR')} ₺<br><span style="font-size:10.5px; color:#64748b;">(${k.p_lt} Lt × ${k.p_fiyat} ₺)</span></td><td style="color:var(--brand); font-weight:700;">${k.toplamGelir.toLocaleString('tr-TR')} ₺</td><td></td>`;
         let silBtn = document.createElement('button'); silBtn.type = 'button'; silBtn.className = 'btn-kucuk-sil'; silBtn.textContent = 'Sil';
-        silBtn.addEventListener('click', function() { sutSatisSil(k.id); });
+        silBtn.addEventListener('click', () => sutSatisSil(k.id));
         tr.querySelector('td:last-child').appendChild(silBtn); tablo.appendChild(tr);
     });
     listeAlan.innerHTML = ''; listeAlan.appendChild(tablo);
     ozetAlan.innerHTML = `<strong>Toplam Süt Satış Geliri:</strong> <span style="color:var(--brand); font-size:18px; font-weight:800;">${genelToplamGelir.toLocaleString('tr-TR')} ₺</span><br><span style="font-size:12px; color:#64748b;">Toplam İşlenen Süt: ${genelToplamLt} Lt</span>`;
     ozetAlan.style.display = 'block';
 }
+
 function sutSatisSil(id) {
     if (confirm("Bu süt satış kaydını silmek istediğinize emin misiniz?")) {
         let kayitlar = JSON.parse(localStorage.getItem(APP_PREFIX + 'sutSatis')) || [];
@@ -1302,47 +1913,8 @@ function sutSatisSil(id) {
         bulutaYedekleZamanla();
     }
 }
-function sayaclariCalistir() {
-    let bugun = new Date();
-    let gunStr = bugun.toISOString().split('T')[0];
-    let ayStr = gunStr.substring(0, 7);
-    let d = new Date(); d.setHours(0,0,0,0); d.setDate(d.getDate() + 4 - (d.getDay()||7));
-    let yilbasi = new Date(d.getFullYear(),0,1); let haftaStr = d.getFullYear() + '-W' + Math.ceil((((d - yilbasi)/86400000)+1)/7);
 
-    if (localStorage.getItem('sayac_sonGun') !== gunStr) { localStorage.setItem('sayac_gunluk', '0'); localStorage.setItem('sayac_sonGun', gunStr); }
-    if (localStorage.getItem('sayac_sonHafta') !== haftaStr) { localStorage.setItem('sayac_haftalik', '0'); localStorage.setItem('sayac_sonHafta', haftaStr); }
-    if (localStorage.getItem('sayac_sonAy') !== ayStr) { localStorage.setItem('sayac_aylik', '0'); localStorage.setItem('sayac_sonAy', ayStr); }
-
-    let tGun = parseInt(localStorage.getItem('sayac_gunluk')) || 0; let tHafta = parseInt(localStorage.getItem('sayac_haftalik')) || 0;
-    let tAy = parseInt(localStorage.getItem('sayac_aylik')) || 0; let tTop = parseInt(localStorage.getItem('sayac_toplam')) || 0;
-
-    if (!sessionStorage.getItem('oturumSayildi')) {
-        tGun++; tHafta++; tAy++; tTop++;
-        localStorage.setItem('sayac_gunluk', tGun); localStorage.setItem('sayac_haftalik', tHafta);
-        localStorage.setItem('sayac_aylik', tAy); localStorage.setItem('sayac_toplam', tTop);
-        sessionStorage.setItem('oturumSayildi', 'true');
-    }
-    if (document.getElementById('sayacGunluk')) document.getElementById('sayacGunluk').innerText = tGun;
-    if (document.getElementById('sayacHaftalik')) document.getElementById('sayacHaftalik').innerText = tHafta;
-    if (document.getElementById('sayacAylik')) document.getElementById('sayacAylik').innerText = tAy;
-    if (document.getElementById('sayacToplam')) document.getElementById('sayacToplam').innerText = tTop;
-}
-
-
-// ─── KISMİ KESİM, TRANSFER VE ZAYİAT İŞLEMLERİ ───────────────────────────
-function patokYemleriniOrantila(pId, eskiSayi, yeniSayi) {
-    if (eskiSayi <= 0) return;
-    let oran = yeniSayi / eskiSayi;
-    PATOK_YEM_ALANLARI.forEach(alan => {
-        let el = document.getElementById('p' + pId + '_' + alan);
-        if (el) {
-            let val = parseFloat(el.value) || 0;
-            let yeniVal = (val * oran);
-            el.value = yeniVal > 0 ? parseFloat(yeniVal.toFixed(1)) : '';
-        }
-    });
-}
-
+// ─── KISMİ KESİM, TRANSFER VE ZAYİAT (ARINMA KİLİDİ ENTEGRE) ────────────────
 function patokBirimMaliyetGetir(pId) {
     let finansSonucDiv = document.getElementById('finans_sonuc_p' + pId);
     if (finansSonucDiv && finansSonucDiv.getAttribute('data-guncel-maliyet')) {
@@ -1354,6 +1926,15 @@ function patokBirimMaliyetGetir(pId) {
 function patokuKesimeGonder(pId) {
     let s = parseFloat(document.getElementById('p' + pId + '_sayi').value) || 0;
     if (s <= 0) { alert("Bu patokta kayıtlı hayvan bulunmuyor."); return; }
+
+    // İlaç arınma süresi kilidi kontrolü
+    let arinmalar = aktifArinmaKontrol(pId);
+    if (arinmalar.length > 0) {
+        let mesaj = "DİKKAT — İLAÇ ARINMA SÜRESİ DOLMADI!\n\n" +
+            arinmalar.map(a => `• ${a.ilac}: ${a.kalan} gün kaldı (Bitiş: ${a.bitis})`).join('\n') +
+            "\n\nYine de kesim işlemine devam etmek istiyor musunuz?";
+        if (!confirm(mesaj)) return;
+    }
 
     let ckg = parseFloat(document.getElementById('p' + pId + '_kg').value) || 0;
     let karkasRandiman = parseFloat(document.getElementById('p' + pId + '_karkasRandiman').value) || 55;
@@ -1380,8 +1961,6 @@ function patokuKesimeGonder(pId) {
 
     document.getElementById('lbl_sayi').innerText = "Kesilecek Sayı (Mevcut: " + s + ")";
     document.getElementById('lbl_maliyet').innerHTML = 'Toplam Maliyet (TL) <span style="font-size:10px; color:#64748b;">(Sayıya göre otomatik güncellenir)</span>';
-    document.getElementById('kesimModal_yemOrantilaWrap').style.display = 'flex';
-    document.getElementById('kesimModal_yemOrantila').checked = true;
 
     document.getElementById('kesimModal').style.display = 'flex';
 }
@@ -1411,7 +1990,6 @@ function yeniBagimsizKesimEkle() {
 
     document.getElementById('lbl_sayi').innerText = "Hayvan Sayısı";
     document.getElementById('lbl_maliyet').innerHTML = 'Toplam Maliyet (TL) <span style="font-size:10px; color:#64748b;">(Kâr/zarar hesabı için)</span>';
-    document.getElementById('kesimModal_yemOrantilaWrap').style.display = 'none';
 
     document.getElementById('kesimModal').style.display = 'flex';
 }
@@ -1424,13 +2002,11 @@ function kesimeHayvanEkle(kayitId) {
     document.getElementById('kesimModal_baslik').innerText = 'Kesilen Gruba Ek Hayvan Ekle';
     document.getElementById('alan_isim').style.display = 'none';
 
-    let bugunFormat = new Date().toISOString().split('T')[0];
-    document.getElementById('kesimModal_tarih').value = bugunFormat;
+    document.getElementById('kesimModal_tarih').value = new Date().toISOString().split('T')[0];
     ['sayi','canli','karkas','fiyat','maliyet'].forEach(id => document.getElementById('kesimModal_'+id).value = '');
 
     document.getElementById('lbl_sayi').innerText = "Eklenecek Hayvan Sayısı";
     document.getElementById('lbl_maliyet').innerHTML = 'Bu Hayvanların Ek Maliyeti (TL)';
-    document.getElementById('kesimModal_yemOrantilaWrap').style.display = 'none';
 
     document.getElementById('kesimModal').style.display = 'flex';
 }
@@ -1463,23 +2039,18 @@ function kesimModalKaydet() {
                 alert("Kesilecek hayvan sayısı patoktaki mevcut hayvan sayısından (" + mevcutSayi + ") fazla olamaz!");
                 return;
             }
-
             kayitlar.push({ id: Date.now(), isim, tarih, sayi, canli, karkas, fiyat, maliyet, toplamKarkas, ciro, kar });
 
             let kalanSayi = mevcutSayi - sayi;
-            if (kalanSayi > 0) {
-                let yemOrantila = document.getElementById('kesimModal_yemOrantila').checked;
-                if (yemOrantila) patokYemleriniOrantila(pId, mevcutSayi, kalanSayi);
-                sayiInput.value = kalanSayi;
-                hesapla();
-                alert(`Kısmi kesim kaydedildi! Patok ${pId} içinden ${sayi} baş kesime gönderildi, ${kalanSayi} baş aktif olarak devam ediyor.`);
-            } else {
+            sayiInput.value = kalanSayi;
+            if (kalanSayi === 0) {
                 let aktifCheckbox = document.getElementById('p' + pId + '_aktif');
-                if (aktifCheckbox) { aktifCheckbox.checked = false; }
-                sayiInput.value = 0;
-                hesapla();
-                alert(`Patok ${pId} tamamen kesime gönderildi. (Patok pasif duruma alındı ve hayvan sayısı sıfırlandı.)`);
+                if (aktifCheckbox) aktifCheckbox.checked = false;
+                alert(`Patok ${pId} tamamen kesime gönderildi. (Patok pasif duruma alındı.)`);
+            } else {
+                alert(`Kısmi kesim kaydedildi! Patok ${pId}'de ${kalanSayi} baş aktif devam ediyor.`);
             }
+            hesapla();
         } else {
             kayitlar.push({ id: Date.now(), isim, tarih, sayi, canli, karkas, fiyat, maliyet, toplamKarkas, ciro, kar });
             alert("Kesim kaydı başarıyla eklendi!");
@@ -1501,9 +2072,8 @@ function kesimModalKaydet() {
             r.karkas = parseFloat((yeniToplamKarkas / yeniSayi).toFixed(1));
             if (r.canli > 0) r.canli = parseFloat((((r.canli * (r.sayi - sayi)) + (canli * sayi)) / yeniSayi).toFixed(1));
             r.fiyat = parseFloat((yeniCiro / yeniToplamKarkas).toFixed(2));
-
             r.tarih = tarih;
-            alert("Hayvanlar gruba dahil edildi. Ortalamalar yeniden hesaplandı.");
+            alert("Hayvanlar gruba dahil edildi.");
         }
     }
 
@@ -1523,7 +2093,6 @@ function patokHareketAc(pId) {
     document.getElementById('hareketModal_sayi').max = s;
     document.getElementById('hareketModal_tarih').value = new Date().toISOString().split('T')[0];
     document.getElementById('hareketModal_neden').value = '';
-    document.getElementById('hareketModal_yemOrantila').checked = true;
 
     let hedefSelect = document.getElementById('hareketModal_hedefPatok');
     hedefSelect.innerHTML = '';
@@ -1562,7 +2131,6 @@ function hareketModalKaydet() {
     let tip = document.getElementById('hareketModal_tip').value;
     let adet = parseFloat(document.getElementById('hareketModal_sayi').value) || 0;
     let tarih = document.getElementById('hareketModal_tarih').value;
-    let yemOrantila = document.getElementById('hareketModal_yemOrantila').checked;
 
     let kaynakSayiEl = document.getElementById('p' + pId + '_sayi');
     let kaynakSayi = parseFloat(kaynakSayiEl.value) || 0;
@@ -1574,32 +2142,13 @@ function hareketModalKaydet() {
 
     if (tip === 'transfer') {
         let hedefSelect = document.getElementById('hareketModal_hedefPatok');
-        if (!hedefSelect.value) {
-            alert("Transfer edilecek başka patok yok! Önce yeni bir patok ekleyin.");
-            return;
-        }
+        if (!hedefSelect.value) { alert("Transfer edilecek başka patok yok! Önce yeni bir patok ekleyin."); return; }
         let hedefId = parseInt(hedefSelect.value);
         let hedefSayiEl = document.getElementById('p' + hedefId + '_sayi');
         let hedefSayi = parseFloat(hedefSayiEl.value) || 0;
 
         let kaynakKg = parseFloat(document.getElementById('p' + pId + '_kg').value) || 0;
         let hedefKg  = parseFloat(document.getElementById('p' + hedefId + '_kg').value) || 0;
-
-        if (yemOrantila) {
-            PATOK_YEM_ALANLARI.forEach(alan => {
-                let kEl = document.getElementById('p' + pId + '_' + alan);
-                let hEl = document.getElementById('p' + hedefId + '_' + alan);
-                if (kEl && hEl) {
-                    let kVal = parseFloat(kEl.value) || 0;
-                    let hVal = parseFloat(hEl.value) || 0;
-                    let aktarilan = (kVal / kaynakSayi) * adet;
-                    let kalanKaynak = Math.max(0, kVal - aktarilan);
-                    let yeniHedef = hVal + aktarilan;
-                    kEl.value = kalanKaynak > 0 ? parseFloat(kalanKaynak.toFixed(1)) : '';
-                    hEl.value = yeniHedef > 0 ? parseFloat(yeniHedef.toFixed(1)) : '';
-                }
-            });
-        }
 
         let yeniHedefSayi = hedefSayi + adet;
         if (kaynakKg > 0) {
@@ -1615,7 +2164,6 @@ function hareketModalKaydet() {
 
         let hedefAktif = document.getElementById('p' + hedefId + '_aktif');
         if (hedefAktif) hedefAktif.checked = true;
-
         if (kalanKaynakSayi === 0) {
             let kaynakAktif = document.getElementById('p' + pId + '_aktif');
             if (kaynakAktif) kaynakAktif.checked = false;
@@ -1629,21 +2177,10 @@ function hareketModalKaydet() {
         let canliKg = parseFloat(document.getElementById('p' + pId + '_kg').value) || 0;
 
         let zayiatlar = JSON.parse(localStorage.getItem(APP_PREFIX + 'zayiatlar')) || [];
-        zayiatlar.push({
-            id: Date.now(),
-            patok: pId,
-            tarih: tarih || new Date().toISOString().split('T')[0],
-            sayi: adet,
-            canliKg: canliKg,
-            neden: neden,
-            kayip: kayip
-        });
+        zayiatlar.push({ id: Date.now(), patok: pId, tarih: tarih || new Date().toISOString().split('T')[0], sayi: adet, canliKg, neden, kayip });
         localStorage.setItem(APP_PREFIX + 'zayiatlar', JSON.stringify(zayiatlar));
 
         let kalanSayi = kaynakSayi - adet;
-        if (yemOrantila && kalanSayi > 0) {
-            patokYemleriniOrantila(pId, kaynakSayi, kalanSayi);
-        }
         kaynakSayiEl.value = kalanSayi;
         if (kalanSayi === 0) {
             let kaynakAktif = document.getElementById('p' + pId + '_aktif');
@@ -1692,10 +2229,8 @@ function zayiatListele() {
             <td></td>
         `;
         let silBtn = document.createElement('button');
-        silBtn.type = 'button';
-        silBtn.className = 'btn-kucuk-sil';
-        silBtn.textContent = 'Sil';
-        silBtn.addEventListener('click', function() { zayiatSil(z.id); });
+        silBtn.type = 'button'; silBtn.className = 'btn-kucuk-sil'; silBtn.textContent = 'Sil';
+        silBtn.addEventListener('click', () => zayiatSil(z.id));
         tr.querySelector('td:last-child').appendChild(silBtn);
         tablo.appendChild(tr);
     });
@@ -1733,13 +2268,11 @@ function kesimListele() {
 
     kayitlar.sort((a, b) => new Date(b.tarih) - new Date(a.tarih));
 
-    let toplamCiroHesabi = 0;
-    let toplamKarHesabi = 0;
-    let toplamHayvan = 0;
+    let toplamCiroHesabi = 0, toplamKarHesabi = 0, toplamHayvan = 0;
 
     let tablo = document.createElement('table');
     tablo.className = 'saglik-tablo';
-    tablo.style.minWidth = '720px';
+    tablo.style.minWidth = '740px';
     tablo.innerHTML = `<tr><th>Grup Adı</th><th>Tarih</th><th>Sayı & Kilo</th><th>Finansal Sonuç</th><th>İşlemler</th></tr>`;
 
     kayitlar.forEach(k => {
@@ -1767,18 +2300,19 @@ function kesimListele() {
 
         let tdIslem = tr.querySelector('td:last-child');
 
+        let waBtn = document.createElement('button');
+        waBtn.type = 'button'; waBtn.className = 'btn-kucuk-yesil'; waBtn.textContent = 'WhatsApp';
+        waBtn.addEventListener('click', () => kesimWhatsAppPaylas(k.id));
+        tdIslem.appendChild(waBtn);
+
         let ekleBtn = document.createElement('button');
-        ekleBtn.type = 'button';
-        ekleBtn.className = 'btn-kucuk-mor';
-        ekleBtn.textContent = '+ Hayvan Ekle';
-        ekleBtn.addEventListener('click', function() { kesimeHayvanEkle(k.id); });
+        ekleBtn.type = 'button'; ekleBtn.className = 'btn-kucuk-mor'; ekleBtn.textContent = '+ Hayvan Ekle';
+        ekleBtn.addEventListener('click', () => kesimeHayvanEkle(k.id));
         tdIslem.appendChild(ekleBtn);
 
         let silBtn = document.createElement('button');
-        silBtn.type = 'button';
-        silBtn.className = 'btn-kucuk-sil';
-        silBtn.textContent = 'Kaydı Sil';
-        silBtn.addEventListener('click', function() { kesimSil(k.id); });
+        silBtn.type = 'button'; silBtn.className = 'btn-kucuk-sil'; silBtn.textContent = 'Kaydı Sil';
+        silBtn.addEventListener('click', () => kesimSil(k.id));
         tdIslem.appendChild(silBtn);
 
         tablo.appendChild(tr);
