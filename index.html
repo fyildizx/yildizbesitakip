@@ -38,7 +38,14 @@
             <div class="brand-wrap">
                 <div class="brand-icon">Y</div>
                 <div>
-                    <div class="brand-title">Yıldız Çiftlik</div>
+                    <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+                        <span class="brand-title">Yıldız Çiftlik</span>
+                        <button type="button" id="btnIsletmeSecici" class="workspace-btn" onclick="isletmeModalAc()" title="İşletmeleri Yönet">
+                            <span class="workspace-name" id="headerIsletmeAdi">Ana Çiftliğim</span>
+                            <span class="workspace-tur" id="headerIsletmeTur">Karma</span>
+                            <span class="workspace-chevron">▾</span>
+                        </button>
+                    </div>
                     <div class="sync-badge" id="syncDurumBar">
                         <span class="sync-dot local" id="syncDot"></span>
                         <span id="syncMetin">Yerel Mod</span>
@@ -55,18 +62,6 @@
     </header>
 
     <div class="container">
-        <!-- İŞLETME SEÇİCİ -->
-        <div class="isletme-bar">
-            <div class="isletme-secim-grup">
-                <span class="isletme-etiket">İşletme</span>
-                <select id="isletmeSecici" class="isletme-secici" onchange="isletmeDegistir(this.value)"></select>
-            </div>
-            <div class="isletme-butonlar">
-                <button type="button" class="btn-pill btn-pill-primary" onclick="yeniIsletmeEkle()">+ Yeni</button>
-                <button type="button" class="btn-pill btn-pill-amber" onclick="favoriIsletmeKaydet()">★ Favori</button>
-                <button type="button" class="btn-pill btn-pill-danger" onclick="isletmeSil()">Sil</button>
-            </div>
-        </div>
 
         <!-- ÖZET KPI KARTLARI -->
         <div class="kpi-strip">
@@ -102,7 +97,7 @@
         </details>
 
         <!-- ANA MODÜL SEÇİCİ -->
-        <div class="ana-modul-secici">
+        <div class="ana-modul-secici" id="anaModulSecici">
             <button type="button" class="modul-btn aktif-modul" id="btn-besiModulu" onclick="modulDegistir('besiModulu', this)">Besi Yönetimi</button>
             <button type="button" class="modul-btn" id="btn-damizlikModulu" onclick="modulDegistir('damizlikModulu', this)">Damızlık</button>
             <button type="button" class="modul-btn" id="btn-kesimModulu" onclick="modulDegistir('kesimModulu', this)">Kesim & Geçmiş</button>
@@ -351,6 +346,39 @@
             Geliştirici: <strong>Fatih Yıldız</strong>
             <div class="sosyal-medya">
                 <a href="https://instagram.com/zfatihyildiz" target="_blank" class="btn-instagram">@zfatihyildiz</a>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- İŞLETMELERİM (WORKSPACE SWITCHER) MODALI -->
+<div id="isletmeModal" class="modal-overlay" onclick="if(event.target===this) isletmeModalKapat()">
+    <div class="modal-box">
+        <div class="modal-header">
+            <h3>İşletmelerim</h3>
+            <button type="button" class="modal-close" onclick="isletmeModalKapat()">×</button>
+        </div>
+
+        <div id="isletmeModalListe" class="ws-list"></div>
+
+        <div class="ws-form-box">
+            <div id="isletmeFormBaslik" class="ws-form-title">Yeni İşletme Ekle</div>
+            <input type="hidden" id="isletmeForm_duzenleId">
+            <div class="form-group">
+                <label>İşletme Adı</label>
+                <input type="text" id="isletmeForm_ad" placeholder="Örn: Osmancık Besi Çiftliği" maxlength="80">
+            </div>
+            <div class="form-group">
+                <label>İşletme Türü <span style="font-size:10.5px; color:var(--text-muted); font-weight:400;">(Menüyü sadeleştirir)</span></label>
+                <select id="isletmeForm_tur">
+                    <option value="karma">Karma (Besi + Damızlık)</option>
+                    <option value="besi">Sadece Besi</option>
+                    <option value="damizlik">Sadece Damızlık</option>
+                </select>
+            </div>
+            <div style="display:flex; gap:8px; margin-top:10px;">
+                <button type="button" id="isletmeForm_kaydetBtn" onclick="isletmeFormKaydet()" class="btn-primary" style="flex:1; padding:10px;">+ İşletme Ekle</button>
+                <button type="button" id="isletmeForm_vazgecBtn" onclick="isletmeFormSifirla()" class="btn-pill" style="display:none; padding:10px 14px;">Vazgeç</button>
             </div>
         </div>
     </div>

@@ -1,5 +1,5 @@
 // ═══════════════════════════════════════════════════════════════════════════
-// YILDIZ ÇİFTLİK YÖNETİM SİSTEMİ — v8
+// YILDIZ ÇİFTLİK YÖNETİM SİSTEMİ — v9
 // Hayvan Başı Dinamik Rasyon · Gerçek Kümülatif Yem Gideri · Tartım & FCR
 // İlaç Arınma Kilidi · Cari Takip · Offline SVG Grafikler · WhatsApp & PDF
 // ═══════════════════════════════════════════════════════════════════════════
@@ -292,7 +292,12 @@ function paraFormat(num) {
 
 // ─── İŞLETME YÖNETİMİ ───────────────────────────────────────────────────────
 let isletmeler = guvenliJsonParse(localStorage.getItem('isletmeListesi'), null);
-if (!Array.isArray(isletmeler) || isletmeler.length === 0) isletmeler = [{id: '1', ad: 'Ana Çiftliğim'}];
+if (!Array.isArray(isletmeler) || isletmeler.length === 0) isletmeler = [{id: '1', ad: 'Ana Çiftliğim', tur: 'karma'}];
+isletmeler = isletmeler.map(i => ({
+    id: String(i.id),
+    ad: String(i.ad || 'Çiftlik'),
+    tur: ['karma', 'besi', 'damizlik'].includes(i.tur) ? i.tur : 'karma'
+}));
 if (!sessionStorage.getItem('uygulamaBasladi')) {
     let favId = localStorage.getItem('favoriIsletmeId');
     if (favId && isletmeler.find(i => i.id === favId)) localStorage.setItem('aktifIsletmeId', favId);
@@ -458,19 +463,178 @@ const PATOK_TEMEL_ALANLARI = ['sayi','kg','hedef','artis','alisFiyati','alisKg',
 const DAMIZLIK_KAYIT_ALANLARI = ['fiyatSutYemi', 'fiyatSilaj', 'fiyatYonca', 'fiyatArpaDamizlik', 'fiyatSamanDamizlik', 'd_sayi', 'd_ortSut', 'd_sutYemi', 'd_silaj', 'd_yonca', 'd_arpa', 'd_saman', 'sutMandiraFiyat', 'sutPerakendeFiyat'];
 const ATLANACAK_ALANLAR = ['saglikTarih','saglikIlac','saglikDoz','saglikPatokSec','saglikArinma','inekKupe','inekLaktasyon','inekSut','inekDurum','tohumTarihi','spermaKodu','tohumlamaInekSec', 'giderTarih', 'giderKategori', 'giderAciklama', 'giderTutar', 'sutSatisTarih', 'sutSatisToplam', 'sutMandiraLt', 'sutPerakendeLt', 'cariKisi', 'cariTur', 'cariTutar', 'cariVade', 'cariAciklama', 'grafikPatokSec'];
 
+function isletmeTurEtiket(tur) {
+    if (tur === 'besi') return 'Besi';
+    if (tur === 'damizlik') return 'Damızlık';
+    return 'Karma';
+}
+
+function isletmeOzetHesapla(isletmeId) {
+    let pref = 'isletme_' + isletmeId + '_';
+    let pSayisi = parseInt(localStorage.getItem(pref + 'patokSayisi')) || 0;
+    let toplamBas = 0;
+    let aktifPatok = 0;
+    for (let p = 1; p <= pSayisi; p++) {
+        let aktif = localStorage.getItem(pref + 'p' + p + '_aktif');
+        let sayi = parseFloat(localStorage.getItem(pref + 'p' + p + '_sayi')) || 0;
+        if (aktif !== 'false' && sayi > 0) {
+            toplamBas += sayi;
+            aktifPatok++;
+        }
+    }
+    let inekler = guvenliJsonParse(localStorage.getItem(pref + 'inekler'), []);
+    let inekSayisi = Array.isArray(inekler) ? inekler.length : 0;
+
+    let parcalar = [];
+    if (toplamBas > 0 || aktifPatok > 0) parcalar.push(`${toplamBas} Baş Besi (${aktifPatok} Patok)`);
+    if (inekSayisi > 0) parcalar.push(`${inekSayisi} Damızlık`);
+    return parcalar.length > 0 ? parcalar.join(' · ') : 'Henüz hayvan kaydı yok';
+}
+
 function isletmeDropdownDoldur() {
-    let select = document.getElementById('isletmeSecici');
-    select.innerHTML = '';
+    let adEl = document.getElementById('headerIsletmeAdi');
+    let turEl = document.getElementById('headerIsletmeTur');
+    if (adEl) adEl.innerText = aktifIsletme.ad;
+    if (turEl) turEl.innerText = isletmeTurEtiket(aktifIsletme.tur);
+    isletmeTuruUygula();
+}
+
+function isletmeTuruUygula() {
+    let tur = aktifIsletme.tur || 'karma';
+    let btnBesi = document.getElementById('btn-besiModulu');
+    let btnDamizlik = document.getElementById('btn-damizlikModulu');
+    let btnKesim = document.getElementById('btn-kesimModulu');
+    let secici = document.getElementById('anaModulSecici');
+    if (!btnBesi || !btnDamizlik || !btnKesim || !secici) return;
+
+    if (tur === 'besi') {
+        btnBesi.style.display = 'block';
+        btnDamizlik.style.display = 'none';
+        btnKesim.style.display = 'block';
+        secici.style.gridTemplateColumns = 'repeat(2, 1fr)';
+        if (localStorage.getItem('sonKullanilanModul') === 'damizlikModulu') {
+            modulDegistir('besiModulu', btnBesi);
+        }
+    } else if (tur === 'damizlik') {
+        btnBesi.style.display = 'none';
+        btnDamizlik.style.display = 'block';
+        btnKesim.style.display = 'block';
+        secici.style.gridTemplateColumns = 'repeat(2, 1fr)';
+        if ((localStorage.getItem('sonKullanilanModul') || 'besiModulu') === 'besiModulu') {
+            modulDegistir('damizlikModulu', btnDamizlik);
+        }
+    } else {
+        btnBesi.style.display = 'block';
+        btnDamizlik.style.display = 'block';
+        btnKesim.style.display = 'block';
+        secici.style.gridTemplateColumns = 'repeat(3, 1fr)';
+    }
+}
+
+function isletmeModalAc() {
+    isletmeFormSifirla();
+    isletmeModalListele();
+    let modal = document.getElementById('isletmeModal');
+    if (modal) modal.style.display = 'flex';
+}
+
+function isletmeModalKapat() {
+    let modal = document.getElementById('isletmeModal');
+    if (modal) modal.style.display = 'none';
+}
+
+function isletmeFormSifirla() {
+    let idEl = document.getElementById('isletmeForm_duzenleId');
+    let adEl = document.getElementById('isletmeForm_ad');
+    let turEl = document.getElementById('isletmeForm_tur');
+    let baslikEl = document.getElementById('isletmeFormBaslik');
+    let btnKaydet = document.getElementById('isletmeForm_kaydetBtn');
+    let btnVazgec = document.getElementById('isletmeForm_vazgecBtn');
+    if (idEl) idEl.value = '';
+    if (adEl) adEl.value = '';
+    if (turEl) turEl.value = 'karma';
+    if (baslikEl) baslikEl.innerText = 'Yeni İşletme Ekle';
+    if (btnKaydet) btnKaydet.innerText = '+ İşletme Ekle';
+    if (btnVazgec) btnVazgec.style.display = 'none';
+}
+
+function isletmeDuzenleHazirla(id) {
+    let hedef = isletmeler.find(i => i.id === id);
+    if (!hedef) return;
+    document.getElementById('isletmeForm_duzenleId').value = hedef.id;
+    document.getElementById('isletmeForm_ad').value = hedef.ad;
+    document.getElementById('isletmeForm_tur').value = hedef.tur || 'karma';
+    document.getElementById('isletmeFormBaslik').innerText = 'İşletmeyi Düzenle';
+    document.getElementById('isletmeForm_kaydetBtn').innerText = 'Değişiklikleri Kaydet';
+    document.getElementById('isletmeForm_vazgecBtn').style.display = 'inline-block';
+    document.getElementById('isletmeForm_ad').focus();
+}
+
+function isletmeModalListele() {
+    let liste = document.getElementById('isletmeModalListe');
+    if (!liste) return;
+    liste.innerHTML = '';
+    let favId = localStorage.getItem('favoriIsletmeId');
+
     isletmeler.forEach(i => {
-        let opt = document.createElement('option');
-        opt.value = i.id;
-        opt.text = i.ad + ((i.id === localStorage.getItem('favoriIsletmeId')) ? ' ★ (Favori)' : '');
-        if (i.id === aktifIsletmeId) opt.selected = true;
-        select.appendChild(opt);
+        let aktifMi = (i.id === aktifIsletmeId);
+        let favMi = (i.id === favId);
+        let ozet = isletmeOzetHesapla(i.id);
+
+        let row = document.createElement('div');
+        row.className = 'ws-item' + (aktifMi ? ' ws-aktif' : '');
+
+        let main = document.createElement('div');
+        main.className = 'ws-item-main';
+        main.innerHTML = `
+            <div class="ws-item-title">
+                <span>${escapeHTML(i.ad)}</span>
+                ${aktifMi ? '<span class="ws-badge-aktif">Aktif</span>' : ''}
+                <span class="ws-badge-tur">${isletmeTurEtiket(i.tur)}</span>
+            </div>
+            <div class="ws-item-sub">${escapeHTML(ozet)}</div>
+        `;
+        if (!aktifMi) {
+            main.addEventListener('click', () => isletmeDegistir(i.id));
+        }
+
+        let actions = document.createElement('div');
+        actions.className = 'ws-item-actions';
+
+        let favBtn = document.createElement('button');
+        favBtn.type = 'button';
+        favBtn.className = 'ws-icon-btn' + (favMi ? ' ws-fav-aktif' : '');
+        favBtn.title = favMi ? 'Varsayılan Favori İşletme' : 'Favori (Açılış) İşletmesi Yap';
+        favBtn.textContent = '★';
+        favBtn.addEventListener('click', (e) => { e.stopPropagation(); favoriIsletmeKaydet(i.id); });
+        actions.appendChild(favBtn);
+
+        let editBtn = document.createElement('button');
+        editBtn.type = 'button';
+        editBtn.className = 'ws-icon-btn';
+        editBtn.title = 'Adını ve Türünü Düzenle';
+        editBtn.textContent = '✎';
+        editBtn.addEventListener('click', (e) => { e.stopPropagation(); isletmeDuzenleHazirla(i.id); });
+        actions.appendChild(editBtn);
+
+        if (isletmeler.length > 1) {
+            let delBtn = document.createElement('button');
+            delBtn.type = 'button';
+            delBtn.className = 'ws-icon-btn ws-sil';
+            delBtn.title = 'İşletmeyi Sil';
+            delBtn.textContent = '✕';
+            delBtn.addEventListener('click', (e) => { e.stopPropagation(); isletmeSil(i.id); });
+            actions.appendChild(delBtn);
+        }
+
+        row.appendChild(main);
+        row.appendChild(actions);
+        liste.appendChild(row);
     });
 }
 
 function isletmeDegistir(id) {
+    if (id === aktifIsletmeId) { isletmeModalKapat(); return; }
     localStorage.setItem('aktifIsletmeId', id);
     sessionStorage.removeItem('bulutVerisiYuklendi');
     if (mevcutKullanici && mevcutKullanici.uid !== "test_kullanici_123" && navigator.onLine) {
@@ -482,33 +646,65 @@ function isletmeDegistir(id) {
     }
 }
 
-function yeniIsletmeEkle() {
-    let ad = prompt("Yeni işletmenin adını giriniz:");
-    if (!ad) return;
-    let yeniId = Date.now().toString();
-    isletmeler.push({id: yeniId, ad: ad.trim()});
-    localStorage.setItem('isletmeListesi', JSON.stringify(isletmeler));
-    localStorage.setItem('aktifIsletmeId', yeniId);
-    verileriBulutaYedekle();
-    location.reload();
-}
+function isletmeFormKaydet() {
+    let duzenleId = document.getElementById('isletmeForm_duzenleId').value;
+    let ad = document.getElementById('isletmeForm_ad').value.trim();
+    let tur = document.getElementById('isletmeForm_tur').value;
+    if (!ad) { alert("Lütfen işletme adını giriniz."); return; }
 
-function isletmeSil() {
-    if (isletmeler.length <= 1) { alert("Tek kalan ana işletmeyi silemezsiniz!"); return; }
-    if (confirm(aktifIsletme.ad + " işletmesini silmek istediğinize emin misiniz? Bütün verileri kalıcı olarak silinecek!")) {
-        let silinecekPrefix = 'isletme_' + aktifIsletmeId + '_';
-        Object.keys(localStorage).forEach(key => { if (key.startsWith(silinecekPrefix)) localStorage.removeItem(key); });
-        isletmeler = isletmeler.filter(i => i.id !== aktifIsletmeId);
+    if (duzenleId) {
+        let hedef = isletmeler.find(i => i.id === duzenleId);
+        if (hedef) {
+            hedef.ad = ad.slice(0, 80);
+            hedef.tur = ['karma', 'besi', 'damizlik'].includes(tur) ? tur : 'karma';
+            if (hedef.id === aktifIsletmeId) aktifIsletme = hedef;
+            localStorage.setItem('isletmeListesi', JSON.stringify(isletmeler));
+            isletmeDropdownDoldur();
+            isletmeModalListele();
+            isletmeFormSifirla();
+            bulutaYedekleZamanla();
+        }
+    } else {
+        let yeniId = Date.now().toString();
+        isletmeler.push({ id: yeniId, ad: ad.slice(0, 80), tur: ['karma', 'besi', 'damizlik'].includes(tur) ? tur : 'karma' });
         localStorage.setItem('isletmeListesi', JSON.stringify(isletmeler));
-        localStorage.setItem('aktifIsletmeId', isletmeler[0].id);
-        location.reload();
+        localStorage.setItem('aktifIsletmeId', yeniId);
+        promiseTimeout(verileriBulutaYedekle(), 1800)
+            .catch(() => {})
+            .finally(() => location.reload());
     }
 }
 
-function favoriIsletmeKaydet() {
-    localStorage.setItem('favoriIsletmeId', aktifIsletmeId);
-    alert(aktifIsletme.ad + " işletmesi artık uygulamayı açtığınızda ilk olarak yüklenecek!");
-    isletmeDropdownDoldur();
+function isletmeSil(hedefId) {
+    let silId = hedefId || aktifIsletmeId;
+    if (isletmeler.length <= 1) { alert("Tek kalan ana işletmeyi silemezsiniz!"); return; }
+    let hedef = isletmeler.find(i => i.id === silId);
+    if (!hedef) return;
+    if (!confirm(`"${hedef.ad}" işletmesini silmek istediğinize emin misiniz? Bütün verileri kalıcı olarak silinecek!`)) return;
+
+    let silinecekPrefix = 'isletme_' + silId + '_';
+    Object.keys(localStorage).forEach(key => { if (key.startsWith(silinecekPrefix)) localStorage.removeItem(key); });
+    isletmeler = isletmeler.filter(i => i.id !== silId);
+    localStorage.setItem('isletmeListesi', JSON.stringify(isletmeler));
+    if (localStorage.getItem('favoriIsletmeId') === silId) {
+        localStorage.removeItem('favoriIsletmeId');
+    }
+
+    if (silId === aktifIsletmeId) {
+        localStorage.setItem('aktifIsletmeId', isletmeler[0].id);
+        promiseTimeout(verileriBulutaYedekle(), 1800)
+            .catch(() => {})
+            .finally(() => location.reload());
+    } else {
+        isletmeModalListele();
+        bulutaYedekleZamanla();
+    }
+}
+
+function favoriIsletmeKaydet(hedefId) {
+    let favId = hedefId || aktifIsletmeId;
+    localStorage.setItem('favoriIsletmeId', favId);
+    isletmeModalListele();
     bulutaYedekleZamanla();
 }
 
@@ -570,7 +766,7 @@ function yedekVerisiniDogrula(veri, esnekMod = false) {
                     if (esnekMod) continue;
                     return { gecerli: false, hata: 'İşletme listesi geçersiz.' };
                 }
-                temizVeri[key] = JSON.stringify(gecerliIsletmeler.map(i => ({ id: i.id, ad: i.ad.trim().slice(0, 80) })));
+                temizVeri[key] = JSON.stringify(gecerliIsletmeler.map(i => ({ id: i.id, ad: i.ad.trim().slice(0, 80), tur: ['karma', 'besi', 'damizlik'].includes(i.tur) ? i.tur : 'karma' })));
                 continue;
             }
             if (key.endsWith('_dinamikYemler')) {
@@ -674,7 +870,7 @@ document.addEventListener('input', function(e) {
     if (e.target.tagName.toLowerCase() === 'input' || e.target.tagName.toLowerCase() === 'select') {
         let id = e.target.id || '';
         if (id.startsWith('auth-')) return;
-        if (!ATLANACAK_ALANLAR.includes(id) && !id.startsWith('kesimModal') && !id.startsWith('hareketModal') && !id.startsWith('yemModal') && !id.startsWith('tartim_') && !id.startsWith('yemFiyat_') && !id.startsWith('stok_') && !id.startsWith('kupe_') && !id.startsWith('sablon_')) {
+        if (!ATLANACAK_ALANLAR.includes(id) && !id.startsWith('kesimModal') && !id.startsWith('hareketModal') && !id.startsWith('yemModal') && !id.startsWith('tartim_') && !id.startsWith('yemFiyat_') && !id.startsWith('stok_') && !id.startsWith('kupe_') && !id.startsWith('sablon_') && !id.startsWith('isletmeForm_')) {
             hesapla();
             damizlikRasyonHesapla();
         }
