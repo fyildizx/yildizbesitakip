@@ -1,5 +1,5 @@
 // ═══════════════════════════════════════════════════════════════════════════
-// YILDIZ ÇİFTLİK YÖNETİM SİSTEMİ — v18 canlı eşitleme
+// YILDIZ ÇİFTLİK YÖNETİM SİSTEMİ — v19 saman hariç tüketim (v18 canlı eşitleme korunur)
 // Patok Toplamı Dinamik Rasyon · Tahmini Kümülatif Yem Gideri · Tartım & FCR
 // İlaç Arınma Kilidi · Cari Takip · Offline SVG Grafikler · WhatsApp & PDF
 // ═══════════════════════════════════════════════════════════════════════════
@@ -1442,6 +1442,17 @@ function patokYemHayvanBasi(p, id) {
     return n > 0 ? patokYemToplam(p, id) / n : 0;
 }
 
+// Yalnızca samanı hariç tut; yonca, silaj ve diğer yemler dahildir.
+function yemSamanMi(y) {
+    const ad = String(y.ad || '').toLocaleLowerCase('tr-TR').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/ı/g, 'i');
+    return y.id === 'saman' || /\bsaman(?:i|lar|lari)?\b/.test(ad);
+}
+function samanHaricHbMetin(kg, adet) {
+    return adet > 0 && Number.isFinite(adet) && Number.isFinite(kg)
+        ? (kg / adet).toLocaleString('tr-TR', {minimumFractionDigits:2, maximumFractionDigits:2}) + ' kg/baş/gün'
+        : '— (hayvan yok)';
+}
+
 function patokYemGirdiHTML(pId) {
     return yemListesi.map(y => {
         let kayitliVal = patokYemKayitliToplam(pId, y.id);
@@ -1500,6 +1511,10 @@ function patokEkle(kaydet = true) {
             <div style="font-size:11px; font-weight:700; color:var(--text-muted); text-transform:uppercase; margin:8px 0 6px;">Günlük Patok Toplam Rasyonu (kg / patok)</div>
             <div id="p${pId}_yemGrid" class="grid-5">
                 ${patokYemGirdiHTML(pId)}
+            </div>
+            <div class="deger-kutu" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px;">
+                <span>Saman hariç günlük hayvan başı yem</span>
+                <strong id="p${pId}_samanHaricGosterge" style="font-size:15px;">— (hayvan yok)</strong>
             </div>
             <div id="sonuc_p${pId}" class="patok-ic-sonuc" style="display:none;"></div>
         </div>
@@ -1875,12 +1890,14 @@ function hesapla() {
         let kesifHPToplam = 0, kesifMEToplam = 0;
         let kesifKM = 0, kabaKM = 0;
         let patokToplamDetay = [];
+        let samanHaricPatokKg = 0;
 
         yemListesi.forEach(y => {
             let hbKg = patokYemHayvanBasi(i, y.id);
             let patokKg = s > 0 ? patokYemToplam(i, y.id) : 0;
             let hbTutar = hbKg * y.fiyat;
             let patokTutar = patokKg * y.fiyat;
+            if (!yemSamanMi(y)) samanHaricPatokKg += patokKg;
 
             hb_maliyet += hbTutar;
 
@@ -1905,6 +1922,9 @@ function hesapla() {
                 genelYemGiderMap[y.id] += patokTutar;
             }
         });
+
+        const samanHaricGosterge = document.getElementById('p' + i + '_samanHaricGosterge');
+        if (samanHaricGosterge) samanHaricGosterge.textContent = samanHaricHbMetin(samanHaricPatokKg, s);
 
         let pt_maliyet = hb_maliyet * Math.max(0, s);
         if (p_aktif) genelGider += pt_maliyet;
@@ -2100,6 +2120,11 @@ function hesapla() {
     if (document.getElementById('kpiGunlukYem'))   document.getElementById('kpiGunlukYem').innerText   = paraFormat(genelGider) + ' ₺';
     if (document.getElementById('kpiHbYem'))       document.getElementById('kpiHbYem').innerText       = (toplamAktifHayvan > 0 ? (genelGider / toplamAktifHayvan).toFixed(1) : '0') + ' ₺ / baş';
     if (document.getElementById('kpiAylikYem'))    document.getElementById('kpiAylikYem').innerText    = paraFormat(genelGider * 30) + ' ₺';
+
+    // Aktif patokların ağırlıklı genel ortalaması (saman hariç).
+    const genelSamanHaricKg = yemListesi.reduce((sum, y) => sum + (yemSamanMi(y) ? 0 : (genelYemKgMap[y.id] || 0)), 0);
+    const genelSamanHaricGosterge = document.getElementById('kpiHbSamanHaric');
+    if (genelSamanHaricGosterge) genelSamanHaricGosterge.textContent = 'Saman hariç: ' + samanHaricHbMetin(genelSamanHaricKg, toplamAktifHayvan);
 
     // Dinamik tüketimleri kaydet
     let tuketimSatirlari = "";

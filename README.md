@@ -1,3 +1,10 @@
+# Yıldız Çiftlik V19 — saman hariç günlük hayvan başı yem
+
+- Her patokta günlük toplam rasyondan saman çıkarılır ve hayvan sayısına bölünür. Üst günlük yem kartında aktif patokların hayvan sayısıyla ağırlıklı ortalaması gösterilir. Diğer kaba yemler ve katkılar dahildir. Bunlar girilen rasyona göre hesaplanır, fiili tüketim ölçümü değildir.
+- Sıfır hayvanda gösterge hesaplanmaz. Pasif patoklar genel ortalamaya girmez.
+- Stok, maliyet, Firebase eşitleme ve veri şeması değiştirilmemiştir. Önbellek V19.
+- Test: `node tests/ration-summary.test.cjs`, `node tests/stock.test.cjs`, `node tests/live-sync.test.cjs`. Canlı Firebase ve telefon testi yapılmamıştır.
+
 # Yıldız Çiftlik V18 — canlı eşitleme (önceki sürüm notları aşağıda)
 
 ## Kurulum
