@@ -40,3 +40,10 @@ Her açılışta ve bağlantı dönüşünde bulut kontrolü; dakikada bir tekra
 
 ## V16
 Patok yem girişleri günlük toplam kg olarak saklanır. Eski kg/baş kayıtları hayvan sayısı ile dönüştürülür. Şablonlar kg/baş olarak kalır ve uygulanırken toplam kg hesaplanır. Hayvan sayısı sıfır olan patoklar tüketim hesabına dahil edilmez. Tüm cihazları V16 sürümüne güncelleyin.
+
+## V17 — Stok torba / kg
+- Mevcut stok anahtarları kilogram olarak korunur; otomatik veya gerçek tüketim düşümü aynı kilogram değerinden yapılır.
+- Her yem için ayrı çuval ağırlığı ve stok/fiyat birimi. Eski arpa ağırlığı varsa kullanılır, yoksa 43 kg; flake 40 kg, fabrika yemi 50 kg başlangıç değeridir. Kullanıcı kendi çuvalını doğrulamalıdır.
+- Birim veya çuval ağırlığı değiştirilirken mevcut toplam kg ve TL/kg değişmez. Torba karşılığı standart ağırlığa göre hesaplanır; farklı ağırlıkta paketler fiziksel olarak ayrı takip edilmez.
+- Stok girişi mevcut toplamı değiştirir; alım ekleme hareketi değildir. Giriş alanından çıkınca kaydedilir. Fiyatlar mevcut TL/kg alanına bağlanır. Değer güncel birim fiyat üzerinden tahmindir, muhasebe envanter maliyeti değildir.
+- V16 eşitleme kodu değiştirilmedi. Önce yedek alın; tüm cihazları V17'ye güncelleyin. Canlı Firebase ve cihaz testi yapılmadı.

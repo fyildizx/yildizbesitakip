@@ -1,5 +1,5 @@
 // ═══════════════════════════════════════════════════════════════════════════
-// YILDIZ ÇİFTLİK YÖNETİM SİSTEMİ — v16 patok rasyon
+// YILDIZ ÇİFTLİK YÖNETİM SİSTEMİ — v17 torba / kg stok
 // Patok Toplamı Dinamik Rasyon · Tahmini Kümülatif Yem Gideri · Tartım & FCR
 // İlaç Arınma Kilidi · Cari Takip · Offline SVG Grafikler · WhatsApp & PDF
 // ═══════════════════════════════════════════════════════════════════════════
@@ -492,8 +492,11 @@ function yemFiyatAlaniniCiz() {
 function yemFiyatDegisti(yemId, val) {
     let y = yemListesi.find(item => item.id === yemId);
     if (y) {
-        y.fiyat = parseFloat(val) || 0;
+        const n = stokSayi(val);
+        if (n === null) return;
+        y.fiyat = n;
         localStorage.setItem(APP_PREFIX + 'dinamikYemler', JSON.stringify(yemListesi));
+        stokGorunumGuncelle(y, false, true);
         hesapla();
     }
 }
@@ -675,7 +678,9 @@ function yeniYemKaydet() {
     let km = parseFloat(document.getElementById('yemModal_km').value) || 88;
 
     let yeniId = 'yem_' + Date.now();
-    yemListesi.push({ id: yeniId, ad: ad.slice(0, 60), tip, fiyat: fiyatKg, hp, me, km, sabit: false });
+    const secilenBirim = document.getElementById('yemModal_birim').value;
+    yemListesi.push({ id: yeniId, ad: ad.slice(0, 60), tip, fiyat: fiyatKg, hp, me, km, sabit: false, ...(secilenBirim === 'torba50' || secilenBirim === 'torba40' ? {torbaKg: Number(secilenBirim.slice(5))} : {}) });
+    if (secilenBirim === 'torba50' || secilenBirim === 'torba40') localStorage.setItem(APP_PREFIX + 'stok_birim_' + yeniId, 'torba');
     localStorage.setItem(APP_PREFIX + 'dinamikYemler', JSON.stringify(yemListesi));
     document.getElementById('yemModal').style.display = 'none';
 
@@ -1276,9 +1281,8 @@ function gunlukOtomatikGuncelle() {
                 let mevcutStok = parseFloat(localStorage.getItem(APP_PREFIX + 'stok_' + y.id)) || 0;
                 if (!gercekMod && mevcutStok > 0 && gunlukTuketim > 0) {
                     let yeniStok = Math.max(0, mevcutStok - (gunlukTuketim * gunFarki));
-                    localStorage.setItem(APP_PREFIX + 'stok_' + y.id, yeniStok.toFixed(1));
-                    let el = document.getElementById('stok_' + y.id);
-                    if (el) el.value = yeniStok.toFixed(1);
+                    localStorage.setItem(APP_PREFIX + 'stok_' + y.id, String(stokYuvarla(yeniStok)));
+                    stokGorunumGuncelle(y);
                 }
             });
 
@@ -2033,6 +2037,7 @@ function hesapla() {
     }
 
     tumAlanlarıKaydet();
+    stokGoster();
     gorevMerkeziniGuncelle();
 }
 
@@ -2071,30 +2076,111 @@ function eskiStoklariAktar() {
     localStorage.setItem(APP_PREFIX + 'eskiStokAktarildi', '1');
 }
 
+// V17: kilogram is the canonical stock unit. Display preferences never rewrite stock.
+function stokSayi(v) {
+    if (v === null || String(v).trim() === '') return null;
+    const n = Number(v);
+    return Number.isFinite(n) && n >= 0 ? n : null;
+}
+function stokYuvarla(n) { return Number(n.toFixed(6)); }
+function stokFormat(n) { return n.toLocaleString('tr-TR', {maximumFractionDigits: 3}); }
+function stokTorbaVarsayilan(y) {
+    if (y.id === 'arpa') return stokSayi(localStorage.getItem(APP_PREFIX + 'arpaTorbaKg')) || 43;
+    if (y.id === 'misir') return 40;
+    return stokSayi(y.torbaKg) || 50;
+}
+function stokAyar(y) {
+    const id = y.id;
+    const kg = stokSayi(localStorage.getItem(APP_PREFIX + 'stok_torbaKg_' + id)) || stokTorbaVarsayilan(y);
+    const defaultBirim = ['arpa','misir','yem'].includes(id) || (y.tip === 'kesif' && /arpa|flake|fabrika|besi|yem/i.test(y.ad)) ? 'torba' : 'kg';
+    const birim = localStorage.getItem(APP_PREFIX + 'stok_birim_' + id) || defaultBirim;
+    const fiyatBirim = localStorage.getItem(APP_PREFIX + 'stok_fiyatBirim_' + id) || 'kg';
+    return {kg, birim: birim === 'torba' ? 'torba' : 'kg', fiyatBirim: fiyatBirim === 'torba' ? 'torba' : 'kg'};
+}
+function stokKg(y) { return stokSayi(localStorage.getItem(APP_PREFIX + 'stok_' + y.id)) || 0; }
+function stokKgCevir(miktar, birim, torbaKg) {
+    const n = stokSayi(miktar), b = stokSayi(torbaKg);
+    if (n === null || (birim === 'torba' && !b)) return null;
+    const kg = birim === 'torba' ? n * b : n;
+    return Number.isFinite(kg) ? stokYuvarla(kg) : null;
+}
+function stokTorbaMetni(kg, torbaKg) {
+    const tam = Math.floor(kg / torbaKg);
+    let kalan = stokYuvarla(kg - tam * torbaKg);
+    if (kalan >= torbaKg) return stokFormat(tam + 1) + ' torba';
+    return stokFormat(tam) + ' tam torba' + (kalan > 0 ? ' + ' + stokFormat(kalan) + ' kg' : '');
+}
+function stokGorunumGuncelle(y, miktariYaz = true, fiyatiYaz = true) {
+    const id = y.id, a = stokAyar(y), kg = stokKg(y);
+    const inp = document.getElementById('stok_' + id);
+    const fiyat = document.getElementById('stok_fiyat_' + id);
+    const ozet = document.getElementById('stok_ozet_' + id);
+    if (inp && miktariYaz) inp.value = localStorage.getItem(APP_PREFIX + 'stok_' + id) === null ? '' : String(stokYuvarla(a.birim === 'torba' ? kg / a.kg : kg));
+    if (fiyat && fiyatiYaz) fiyat.value = String(stokYuvarla((Number(y.fiyat) || 0) * (a.fiyatBirim === 'torba' ? a.kg : 1)));
+    if (ozet) {
+        const gunluk = stokSayi(localStorage.getItem(APP_PREFIX + 'tuketim_' + id)) || 0;
+        ozet.textContent = stokFormat(kg) + ' kg · ' + stokTorbaMetni(kg, a.kg) + ' · ' + paraFormat(kg * (Number(y.fiyat) || 0)) + ' TL' + (gunluk > 0 ? ' · ' + Math.floor(kg/gunluk) + ' gün' : '');
+    }
+}
 function stokGirdiAlaniniCiz() {
-    let alan = document.getElementById('dinamikStokGirdiAlani');
+    const alan = document.getElementById('dinamikStokGirdiAlani');
     if (!alan) return;
     alan.innerHTML = '';
     yemListesi.forEach(y => {
-        let safeId = String(y.id || '').replace(/[^a-zA-Z0-9_-]/g, '');
-        let kayitli = localStorage.getItem(APP_PREFIX + 'stok_' + safeId) || '';
-        let div = document.createElement('div');
-        div.className = 'form-group';
+        const id = String(y.id || '').replace(/[^a-zA-Z0-9_-]/g, '');
+        if (id !== y.id) return;
+        const a = stokAyar(y), div = document.createElement('div');
+        div.className = 'stok-v17-kart';
         div.innerHTML = `
-            <label>${escapeHTML(y.ad)} (kg)</label>
-            <input type="number" id="stok_${safeId}" value="${escapeHTML(kayitli)}" placeholder="0">
-        `;
-        let inp = div.querySelector('input');
-        inp.addEventListener('input', () => stokDegisti(safeId, inp.value));
+          <strong>${escapeHTML(y.ad)}</strong>
+          <div class="stok-v17-grid">
+            <div class="form-group"><label for="stok_torbaKg_${id}">Çuval ağırlığı (kg)</label><input id="stok_torbaKg_${id}" type="number" min="0.001" step="any" value="${a.kg}"></div>
+            <div class="form-group"><label for="stok_birim_${id}">Stok birimi</label><select id="stok_birim_${id}"><option value="torba">Torba</option><option value="kg">Kilogram</option></select></div>
+            <div class="form-group stok-v17-full"><label for="stok_${id}">Mevcut stok (seçilen birim)</label><input type="number" id="stok_${id}" min="0" step="any" placeholder="0"></div>
+            <div class="form-group"><label for="stok_fiyatBirim_${id}">Fiyat birimi</label><select id="stok_fiyatBirim_${id}"><option value="kg">TL/kg</option><option value="torba">TL/torba</option></select></div>
+            <div class="form-group"><label for="stok_fiyat_${id}">Birim fiyat (TL)</label><input id="stok_fiyat_${id}" type="number" min="0" step="any"></div>
+          </div><div class="stok-v17-ozet" id="stok_ozet_${id}" aria-live="polite"></div>`;
         alan.appendChild(div);
+        const miktar = document.getElementById('stok_' + id), agirlik = document.getElementById('stok_torbaKg_' + id), birim = document.getElementById('stok_birim_' + id), fiyatBirim = document.getElementById('stok_fiyatBirim_' + id), fiyat = document.getElementById('stok_fiyat_' + id);
+        birim.value = a.birim; fiyatBirim.value = a.fiyatBirim;
+        stokGorunumGuncelle(y);
+        miktar.addEventListener('change', () => {
+            const ayar = stokAyar(y), kg = stokKgCevir(miktar.value, ayar.birim, ayar.kg);
+            if (kg === null) { alert('Geçerli bir stok miktarı girin. Stoku sıfırlamak için 0 yazın.'); stokGorunumGuncelle(y); return; }
+            stokDegisti(id, kg);
+        });
+        agirlik.addEventListener('change', () => {
+            const n = stokSayi(agirlik.value);
+            if (!n || n < 0.001) { alert('Çuval ağırlığı en az 0,001 kg olmalıdır.'); agirlik.value = stokAyar(y).kg; return; }
+            localStorage.setItem(APP_PREFIX + 'stok_torbaKg_' + id, String(n));
+            stokGorunumGuncelle(y); stokGoster(); bulutaYedekleZamanla();
+        });
+        birim.addEventListener('change', () => {
+            localStorage.setItem(APP_PREFIX + 'stok_birim_' + id, birim.value);
+            stokGorunumGuncelle(y); stokGoster(); bulutaYedekleZamanla();
+        });
+        fiyatBirim.addEventListener('change', () => {
+            localStorage.setItem(APP_PREFIX + 'stok_fiyatBirim_' + id, fiyatBirim.value);
+            stokGorunumGuncelle(y); bulutaYedekleZamanla();
+        });
+        fiyat.addEventListener('change', () => {
+            const ayar = stokAyar(y), n = stokSayi(fiyat.value);
+            if (n === null) { alert('Geçerli bir fiyat girin.'); stokGorunumGuncelle(y); return; }
+            const kgFiyat = n / (ayar.fiyatBirim === 'torba' ? ayar.kg : 1);
+            if (!Number.isFinite(kgFiyat)) { stokGorunumGuncelle(y); return; }
+            const anaFiyat = document.getElementById('yemFiyat_' + id);
+            if (anaFiyat) anaFiyat.value = String(kgFiyat);
+            yemFiyatDegisti(id, kgFiyat);
+        });
     });
 }
-
-function stokDegisti(yemId, val) {
-    localStorage.setItem(APP_PREFIX + 'stok_' + yemId, val);
-    stokGoster();
-    gorevMerkeziniGuncelle();
-    bulutaYedekleZamanla();
+function stokDegisti(yemId, kg) {
+    const n = stokSayi(kg);
+    if (n === null) return;
+    localStorage.setItem(APP_PREFIX + 'stok_' + yemId, String(stokYuvarla(n)));
+    const y = yemListesi.find(item => item.id === yemId);
+    if (y) stokGorunumGuncelle(y);
+    stokGoster(); gorevMerkeziniGuncelle(); bulutaYedekleZamanla();
 }
 
 function stokGoster() {
@@ -2106,13 +2192,15 @@ function stokGoster() {
         let stokMiktari = parseFloat(localStorage.getItem(APP_PREFIX + 'stok_' + y.id)) || 0;
         let gunlukTuketim = parseFloat(localStorage.getItem(APP_PREFIX + 'tuketim_' + y.id)) || 0;
         let isim = escapeHTML(y.ad);
+        const a = stokAyar(y), stokMetni = stokFormat(stokMiktari) + ' kg' + (a.birim === 'torba' ? ' · ' + stokTorbaMetni(stokMiktari,a.kg) : '') + ' · ' + paraFormat(stokMiktari * (Number(y.fiyat)||0)) + ' TL';
+        stokGorunumGuncelle(y, false, false);
 
         if (stokMiktari <= 0 && gunlukTuketim <= 0) return;
 
         if (stokMiktari <= 0) {
             html += `<div class="stok-kalem stok-kirmizi"><div><strong>${isim}</strong><br><span style="color:var(--red); font-size:12px;">Stokta ürün yok (Günlük tüketim: ${gunlukTuketim.toFixed(1)} kg)</span></div></div>`;
         } else if (gunlukTuketim <= 0) {
-            html += `<div class="stok-kalem"><div><strong>${isim}</strong><br><span style="color:var(--text-muted); font-size:12px;">${stokMiktari} kg mevcut · Rasyonda kullanılmıyor</span></div></div>`;
+            html += `<div class="stok-kalem"><div><strong>${isim}</strong><br><span style="color:var(--text-muted); font-size:12px;">${stokMetni} mevcut · Rasyonda kullanılmıyor</span></div></div>`;
         } else {
             let kalanGun = Math.floor(stokMiktari / gunlukTuketim);
             let tarih = new Date(); tarih.setDate(tarih.getDate() + kalanGun);
@@ -2123,13 +2211,15 @@ function stokGoster() {
                 <div class="stok-kalem ${sinif}">
                     <div>
                         <strong>${isim}</strong><span style="color:var(--red); font-size:11px; font-weight:700;">${uyari}</span><br>
-                        <span style="font-size:12px; color:var(--text-muted);">Kalan: <strong>${kalanGun} Gün</strong> (${stokMiktari.toFixed(0)} kg)</span>
+                        <span style="font-size:12px; color:var(--text-muted);">Kalan: <strong>${kalanGun} Gün</strong> (${stokMetni})</span>
                     </div>
                     <div style="text-align:right; font-size:12.5px; font-weight:700; color:var(--text);">${tarihMetni}</div>
                 </div>`;
         }
     });
 
+    const toplamDeger = yemListesi.reduce((sum,y) => sum + stokKg(y) * (Number(y.fiyat)||0), 0);
+    if (html) html = '<div class="stok-v17-toplam">Toplam stok değeri: <strong>' + paraFormat(toplamDeger) + ' TL</strong></div>' + html;
     stokSonuc.innerHTML = html || '<p style="text-align:center; color:#64748b; font-size:13px;">Stok veya aktif rasyon tüketimi girilmedi.</p>';
     stokSonuc.style.display = 'block';
 }
@@ -3705,7 +3795,7 @@ function v132FeedSave(){
  rows.push({id:crypto.randomUUID(),tarih:d.toLocaleDateString('sv-SE'),patok:p,adet,ad:y.ad,yemId:y.id,kg,fiyat,km:y.km,tutar,tahmini:false});
  const b=document.getElementById('p'+p+'_birikmisYem');b.value=((Number(b.value)||0)+tutar/adet).toFixed(2);
  localStorage.setItem(APP_PREFIX+'gercekYemDefteri',JSON.stringify(rows));
- localStorage.setItem(APP_PREFIX+'stok_'+y.id,String(stok-kg));const st=document.getElementById('stok_'+y.id);if(st)st.value=stok-kg;
+ localStorage.setItem(APP_PREFIX+'stok_'+y.id,String(stokYuvarla(stok-kg)));stokGorunumGuncelle(y);
  tumAlanlarıKaydet();hesapla();stokGoster();v132FeedRender();
 }
 

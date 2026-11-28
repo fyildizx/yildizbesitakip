@@ -6,7 +6,7 @@
     <title>Yıldız Çiftlik Yönetim Sistemi</title>
     <link rel="manifest" href="manifest.json">
     <meta name="theme-color" content="#0f172a">
-    <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="style.css?v=17">
 </head>
 <body>
 
@@ -153,11 +153,11 @@
             <!-- 2. STOK TAKİBİ (DİNAMİK YEMLERE BAĞLI) -->
             <div id="stokSekmesi" class="sekme-icerik">
                 <div class="panel-card">
-                    <h3>Depodaki Mevcut Stoklar (kg)</h3>
+                    <h3>Depodaki Mevcut Stoklar (Torba / kg)</h3>
                     <p style="font-size:12px; color:var(--text-muted); margin-top:-4px; margin-bottom:12px;">
-                        Tanımlı tüm yemlerin depo miktarını kg cinsinden girin. Tahmini modda stok otomatik düşülür; gerçek modda tüketim kaydıyla düşülür.
+                        Her yem için çuval ağırlığını ve giriş birimini seçin. Mevcut toplam stoku girin (ekleme değil). Alanı terk ettiğinizde kaydedilir. Birim veya çuval ağırlığı değişince toplam kg değişmez. Tahmini modda stok otomatik, gerçek modda tüketim kaydıyla düşülür.
                     </p>
-                    <div id="dinamikStokGirdiAlani" class="dortlu-grup"></div>
+                    <div id="dinamikStokGirdiAlani" class="stok-v17-liste"></div>
                 </div>
                 <div class="panel-card" id="gercekYemPanel"></div>
                 <div id="stokSonucAlani" style="display:none; margin-top: 14px;"></div>
@@ -593,7 +593,7 @@
 
 <script src="offline-store.js"> </script>
 <script src="besi-core.js"></script>
-<script src="script.js?v=16"></script>
+<script src="script.js?v=17"></script>
 
 <script>
   if ('serviceWorker' in navigator) {

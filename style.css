@@ -1452,3 +1452,13 @@ button:active { transform: scale(0.99); }
     border-top: 1px solid var(--border);
     background: var(--surface);
 }
+
+/* V17 stock cards */
+.stok-v17-liste { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr)); gap:12px; }
+.stok-v17-kart { min-width:0; padding:12px; border:1px solid var(--border); background:var(--surface-soft); border-radius:var(--radius-md); }
+.stok-v17-kart > strong { display:block; margin-bottom:10px; }
+.stok-v17-grid { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:8px; }
+.stok-v17-full { grid-column:1/-1; }
+.stok-v17-grid input,.stok-v17-grid select { min-width:0; width:100%; }
+.stok-v17-ozet { color:var(--brand); font-size:12px; font-weight:700; overflow-wrap:anywhere; padding-top:8px; border-top:1px solid var(--border); }
+.stok-v17-toplam { padding:12px; margin-bottom:10px; background:var(--brand-soft); border-radius:var(--radius-md); }
