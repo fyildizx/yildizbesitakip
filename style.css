@@ -1076,18 +1076,48 @@ button:active { transform: scale(0.99); }
 }
 
 
+/* ─── ÜST BAR BİLDİRİM ZİLİ ─── */
+.bell-btn {
+    position: relative;
+    padding: 7px 10px;
+}
+.bell-badge {
+    position: absolute;
+    top: -4px;
+    right: -4px;
+    min-width: 17px;
+    height: 17px;
+    padding: 0 4px;
+    border-radius: 999px;
+    background: #ef4444;
+    color: #ffffff;
+    font-size: 10px;
+    font-weight: 800;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    border: 2px solid var(--slate-dark);
+    line-height: 1;
+}
+
 /* ─── GÖREV & UYARI MERKEZİ ─── */
 .gorev-merkezi {
     background: var(--surface);
     border: 1px solid var(--border);
+    border-left: 5px solid var(--brand);
     border-radius: var(--radius-md);
     margin-bottom: 14px;
-    box-shadow: var(--shadow-sm);
+    box-shadow: var(--shadow-md);
     overflow: hidden;
+    transition: border-color 0.2s;
 }
+.gorev-merkezi.durum-kritik { border-left-color: var(--red); border-color: var(--red-border); border-left-width: 5px; }
+.gorev-merkezi.durum-uyari  { border-left-color: var(--amber); border-color: var(--amber-border); border-left-width: 5px; }
+.gorev-merkezi.durum-temiz  { border-left-color: var(--brand); }
+
 .gorev-merkezi summary {
-    padding: 11px 14px;
-    font-size: 13px;
+    padding: 12px 14px;
+    font-size: 13.5px;
     font-weight: 700;
     color: var(--text);
     cursor: pointer;
@@ -1095,34 +1125,66 @@ button:active { transform: scale(0.99); }
     display: flex;
     align-items: center;
     justify-content: space-between;
-    background: var(--surface-soft);
+    gap: 8px;
+    background: var(--surface);
 }
-.gorev-merkezi[open] summary { border-bottom: 1px solid var(--border); }
+.gorev-merkezi summary::-webkit-details-marker { display: none; }
+.gorev-merkezi[open] summary { border-bottom: 1px solid var(--border); background: var(--surface-soft); }
+.gorev-baslik-sol {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+.gorev-baslik-sag {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+.gorev-ok {
+    font-size: 13px;
+    color: var(--text-muted);
+    transition: transform 0.2s;
+    display: inline-block;
+}
+.gorev-merkezi[open] .gorev-ok { transform: rotate(180deg); }
+
 .gorev-rozet {
     display: inline-flex;
     align-items: center;
     gap: 5px;
     font-size: 11px;
     font-weight: 700;
-    padding: 2px 9px;
+    padding: 3px 9px;
     border-radius: 999px;
 }
 .gorev-rozet-kritik { background: var(--red-soft); color: var(--red); border: 1px solid var(--red-border); }
-.gorev-rozet-temiz { background: var(--brand-soft); color: var(--brand); border: 1px solid var(--brand-border); }
-.gorev-liste { padding: 10px 14px; display: flex; flex-direction: column; gap: 6px; }
+.gorev-rozet-uyari  { background: var(--amber-soft); color: var(--amber); border: 1px solid var(--amber-border); }
+.gorev-rozet-temiz  { background: var(--brand-soft); color: var(--brand); border: 1px solid var(--brand-border); }
+
+.gorev-liste { padding: 10px 14px; display: flex; flex-direction: column; gap: 7px; }
 .gorev-satir {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 8px;
-    padding: 7px 10px;
-    border-radius: 8px;
-    font-size: 12px;
+    gap: 10px;
+    padding: 9px 11px;
+    border-radius: 9px;
+    font-size: 12.5px;
     font-weight: 500;
+    cursor: pointer;
+    transition: transform 0.12s, filter 0.15s;
 }
-.gorev-kritik { background: var(--red-soft); color: #991b1b; border-left: 3px solid var(--red); }
-.gorev-uyari { background: var(--amber-soft); color: #92400e; border-left: 3px solid var(--amber); }
-.gorev-bilgi { background: var(--blue-soft); color: #1e40af; border-left: 3px solid var(--blue); }
+.gorev-satir:hover { filter: brightness(0.97); transform: translateX(2px); }
+.gorev-kritik { background: var(--red-soft); color: #991b1b; border-left: 4px solid var(--red); }
+.gorev-uyari  { background: var(--amber-soft); color: #92400e; border-left: 4px solid var(--amber); }
+.gorev-bilgi  { background: var(--blue-soft); color: #1e40af; border-left: 4px solid var(--blue); }
+.gorev-etiket-ok {
+    font-size: 10.5px;
+    font-weight: 700;
+    text-transform: uppercase;
+    white-space: nowrap;
+    opacity: 0.9;
+}
 
 /* ─── RASYON ŞABLON BARI ─── */
 .sablon-bar {

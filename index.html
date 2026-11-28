@@ -53,6 +53,10 @@
                 </div>
             </div>
             <div class="header-actions">
+                <button type="button" id="btnBildirimZili" class="icon-btn bell-btn" onclick="uyariModalAc()" title="Uyarılar ve Yapılacaklar">
+                    🔔
+                    <span id="bildirimSayac" class="bell-badge">0</span>
+                </button>
                 <button type="button" class="icon-btn" onclick="yedekAl()" title="JSON Yedek İndir">⬇ Yedek</button>
                 <button type="button" class="icon-btn" onclick="document.getElementById('yedekDosyaInput').click()" title="Yedek Geri Yükle">⬆ Yükle</button>
                 <button type="button" class="icon-btn icon-btn-danger" onclick="cikisYap()" title="Çıkış Yap">Çıkış</button>
@@ -88,10 +92,16 @@
         </div>
 
         <!-- OTOMATİK GÖREV & UYARI MERKEZİ -->
-        <details id="gorevMerkezi" class="gorev-merkezi">
+        <details id="gorevMerkezi" class="gorev-merkezi durum-temiz">
             <summary>
-                <span>Bugün Yapılacaklar & Uyarı Merkezi</span>
-                <span id="gorevRozet" class="gorev-rozet gorev-rozet-temiz">0 Uyarı</span>
+                <span class="gorev-baslik-sol">
+                    <span>🔔</span>
+                    <span>Bugün Yapılacaklar & Uyarı Merkezi</span>
+                </span>
+                <span class="gorev-baslik-sag">
+                    <span id="gorevRozet" class="gorev-rozet gorev-rozet-temiz">Tümü Güncel</span>
+                    <span class="gorev-ok">▾</span>
+                </span>
             </summary>
             <div id="gorevListeAlani" class="gorev-liste"></div>
         </details>
@@ -347,6 +357,20 @@
             <div class="sosyal-medya">
                 <a href="https://instagram.com/zfatihyildiz" target="_blank" class="btn-instagram">@zfatihyildiz</a>
             </div>
+        </div>
+    </div>
+</div>
+
+<!-- UYARI & GÖREV MERKEZİ MODALI (ÜST BAR ZİL BUTONU İÇİN) -->
+<div id="uyariModal" class="modal-overlay" onclick="if(event.target===this) uyariModalKapat()">
+    <div class="modal-box">
+        <div class="modal-header">
+            <h3>🔔 Yapılacaklar & Uyarılar</h3>
+            <button type="button" class="modal-close" onclick="uyariModalKapat()">×</button>
+        </div>
+        <div id="uyariModalListe" class="gorev-liste" style="padding:0;"></div>
+        <div style="margin-top:14px;">
+            <button type="button" onclick="uyariModalKapat()" class="btn-pill" style="width:100%; padding:10px;">Kapat</button>
         </div>
     </div>
 </div>

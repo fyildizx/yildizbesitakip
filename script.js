@@ -1,5 +1,5 @@
 // ═══════════════════════════════════════════════════════════════════════════
-// YILDIZ ÇİFTLİK YÖNETİM SİSTEMİ — v11
+// YILDIZ ÇİFTLİK YÖNETİM SİSTEMİ — v12
 // Hayvan Başı Dinamik Rasyon · Gerçek Kümülatif Yem Gideri · Tartım & FCR
 // İlaç Arınma Kilidi · Cari Takip · Offline SVG Grafikler · WhatsApp & PDF
 // ═══════════════════════════════════════════════════════════════════════════
@@ -3258,10 +3258,45 @@ function kupeListele(pId) {
 // ═══════════════════════════════════════════════════════════════════════════
 // OTOMATİK GÖREV & TAKVİM / UYARI MERKEZİ
 // ═══════════════════════════════════════════════════════════════════════════
+function goreveGit(hedefModul, hedefSekme) {
+    uyariModalKapat();
+    let modulBtn = document.getElementById('btn-' + hedefModul);
+    if (modulBtn && modulBtn.style.display !== 'none') {
+        modulDegistir(hedefModul, modulBtn);
+    }
+    if (hedefSekme) {
+        let kapsayici = document.getElementById(hedefModul);
+        if (kapsayici) {
+            let btns = kapsayici.querySelectorAll('.sekme-btn');
+            btns.forEach(btn => {
+                let oc = btn.getAttribute('onclick') || '';
+                if (oc.includes("'" + hedefSekme + "'")) {
+                    if (hedefModul === 'besiModulu') sekmeDegistir(hedefSekme, btn);
+                    else if (hedefModul === 'damizlikModulu') sekmeDegistirDamizlik(hedefSekme, btn);
+                }
+            });
+        }
+    }
+    window.scrollTo({ top: 180, behavior: 'smooth' });
+}
+
+function uyariModalAc() {
+    gorevMerkeziniGuncelle();
+    let modal = document.getElementById('uyariModal');
+    if (modal) modal.style.display = 'flex';
+}
+
+function uyariModalKapat() {
+    let modal = document.getElementById('uyariModal');
+    if (modal) modal.style.display = 'none';
+}
+
 function gorevMerkeziniGuncelle() {
     let liste = document.getElementById('gorevListeAlani');
+    let modalListe = document.getElementById('uyariModalListe');
     let rozet = document.getElementById('gorevRozet');
     let kutu  = document.getElementById('gorevMerkezi');
+    let zilSayac = document.getElementById('bildirimSayac');
     if (!liste || !rozet || !kutu) return;
 
     let gorevler = [];
@@ -3271,7 +3306,13 @@ function gorevMerkeziniGuncelle() {
     for (let i = 1; i <= patokSayisi; i++) {
         let arinmalar = aktifArinmaKontrol(i);
         arinmalar.forEach(a => {
-            gorevler.push({ seviye: 'kritik', metin: `Patok ${i} — ${a.ilac} arınma süresine ${a.kalan} gün kaldı (Bitiş: ${a.bitis}).`, etiket: 'Arınma' });
+            gorevler.push({
+                seviye: 'kritik',
+                metin: `Patok ${i} — ${a.ilac} arınma süresine ${a.kalan} gün kaldı (Bitiş: ${a.bitis}).`,
+                etiket: 'Sağlık',
+                modul: 'besiModulu',
+                sekme: 'saglikSekmesi'
+            });
         });
     }
 
@@ -3282,9 +3323,21 @@ function gorevMerkeziniGuncelle() {
         if (tuketim > 0) {
             let kalanGun = Math.floor(stok / tuketim);
             if (stok <= 0) {
-                gorevler.push({ seviye: 'kritik', metin: `${y.ad} stoğu tükendi! (Günlük tüketim: ${tuketim.toFixed(1)} kg)`, etiket: 'Stok' });
+                gorevler.push({
+                    seviye: 'kritik',
+                    metin: `${y.ad} stoğu tükendi! (Günlük tüketim: ${tuketim.toFixed(1)} kg)`,
+                    etiket: 'Stok',
+                    modul: 'besiModulu',
+                    sekme: 'stokSekmesi'
+                });
             } else if (kalanGun <= 7) {
-                gorevler.push({ seviye: 'uyari', metin: `${y.ad} stoğu kritik seviyede: yaklaşık ${kalanGun} gün kaldı (${stok.toFixed(0)} kg).`, etiket: 'Stok' });
+                gorevler.push({
+                    seviye: 'uyari',
+                    metin: `${y.ad} stoğu kritik seviyede: yaklaşık ${kalanGun} gün kaldı (${stok.toFixed(0)} kg).`,
+                    etiket: 'Stok',
+                    modul: 'besiModulu',
+                    sekme: 'stokSekmesi'
+                });
             }
         }
     });
@@ -3296,9 +3349,21 @@ function gorevMerkeziniGuncelle() {
             let v = new Date(c.vade); v.setHours(0, 0, 0, 0);
             let gun = Math.round((v - bugun) / (1000 * 60 * 60 * 24));
             if (gun < 0) {
-                gorevler.push({ seviye: 'kritik', metin: `Vadesi geçmiş ${c.tur}: ${c.kisi} (${paraFormat(c.tutar)} ₺ · ${Math.abs(gun)} gün gecikti).`, etiket: 'Cari' });
+                gorevler.push({
+                    seviye: 'kritik',
+                    metin: `Vadesi geçmiş ${c.tur}: ${c.kisi} (${paraFormat(c.tutar)} ₺ · ${Math.abs(gun)} gün gecikti).`,
+                    etiket: 'Cari',
+                    modul: 'besiModulu',
+                    sekme: 'giderSekmesi'
+                });
             } else if (gun <= 7) {
-                gorevler.push({ seviye: 'uyari', metin: `Yaklaşan ${c.tur}: ${c.kisi} (${paraFormat(c.tutar)} ₺ · ${gun === 0 ? 'Bugün' : gun + ' gün kaldı'}).`, etiket: 'Cari' });
+                gorevler.push({
+                    seviye: 'uyari',
+                    metin: `Yaklaşan ${c.tur}: ${c.kisi} (${paraFormat(c.tutar)} ₺ · ${gun === 0 ? 'Bugün' : gun + ' gün kaldı'}).`,
+                    etiket: 'Cari',
+                    modul: 'besiModulu',
+                    sekme: 'giderSekmesi'
+                });
             }
         }
     });
@@ -3311,39 +3376,68 @@ function gorevMerkeziniGuncelle() {
         dogum.setDate(dogum.getDate() + 283);
         let kalan = Math.round((dogum - bugun) / (1000 * 60 * 60 * 24));
         if (kalan >= 0 && kalan <= 60) {
-            gorevler.push({ seviye: 'uyari', metin: `İnek ${t.kupe} kuruya çıkarma / doğum dönemi (Tahmini doğum: ${dogum.toLocaleDateString('tr-TR')}, ${kalan} gün).`, etiket: 'Damızlık' });
+            gorevler.push({
+                seviye: 'uyari',
+                metin: `İnek ${t.kupe} kuruya çıkarma / doğum dönemi (Tahmini doğum: ${dogum.toLocaleDateString('tr-TR')}, ${kalan} gün).`,
+                etiket: 'Damızlık',
+                modul: 'damizlikModulu',
+                sekme: 'tohumlamaSekmesi'
+            });
         }
     });
 
     // 5. Hedef kesim kilosuna ulaşmış aktif patoklar
     Object.values(sonHesaplananPatoklar).forEach(p => {
         if (p.aktif && p.hedef > 0 && p.kg >= p.hedef) {
-            gorevler.push({ seviye: 'bilgi', metin: `Patok ${p.pId} (${p.sayi} Baş) hedef kesim kilosuna ulaştı (${p.kg.toFixed(0)} / ${p.hedef} kg).`, etiket: 'Kesim' });
+            gorevler.push({
+                seviye: 'bilgi',
+                metin: `Patok ${p.pId} (${p.sayi} Baş) hedef kesim kilosuna ulaştı (${p.kg.toFixed(0)} / ${p.hedef} kg).`,
+                etiket: 'Patoklar',
+                modul: 'besiModulu',
+                sekme: 'rasyonSekmesi'
+            });
         }
     });
 
-    // Öncelik sırası: kritik -> uyari -> bilgi
     const sira = { kritik: 0, uyari: 1, bilgi: 2 };
     gorevler.sort((a, b) => sira[a.seviye] - sira[b.seviye]);
 
+    const kritikVar = gorevler.some(g => g.seviye === 'kritik');
+
+    if (zilSayac) {
+        if (gorevler.length > 0) {
+            zilSayac.innerText = gorevler.length > 99 ? '99+' : String(gorevler.length);
+            zilSayac.style.display = 'inline-flex';
+        } else {
+            zilSayac.style.display = 'none';
+        }
+    }
+
+    let html = '';
     if (gorevler.length === 0) {
+        kutu.className = 'gorev-merkezi durum-temiz';
         rozet.className = 'gorev-rozet gorev-rozet-temiz';
         rozet.innerText = 'Tümü Güncel';
-        liste.innerHTML = '<div style="font-size:12px; color:var(--text-muted); padding:4px 0;">Acil stok, vade, arınma veya doğum uyarısı bulunmuyor.</div>';
+        html = '<div style="font-size:12.5px; color:var(--text-muted); padding:4px 0;">Acil stok, cari vade, ilaç arınma süresi veya doğum uyarısı bulunmuyor.</div>';
     } else {
-        rozet.className = 'gorev-rozet gorev-rozet-kritik';
+        kutu.className = 'gorev-merkezi ' + (kritikVar ? 'durum-kritik' : 'durum-uyari');
+        rozet.className = 'gorev-rozet ' + (kritikVar ? 'gorev-rozet-kritik' : 'gorev-rozet-uyari');
         rozet.innerText = gorevler.length + ' Uyarı';
-        liste.innerHTML = gorevler.map(g => `
-            <div class="gorev-satir gorev-${g.seviye}">
+        html = gorevler.map(g => `
+            <div class="gorev-satir gorev-${g.seviye}" onclick="goreveGit('${g.modul}', '${g.sekme}')">
                 <span>${escapeHTML(g.metin)}</span>
-                <strong style="font-size:10.5px; text-transform:uppercase; white-space:nowrap;">${escapeHTML(g.etiket)}</strong>
+                <span class="gorev-etiket-ok">${escapeHTML(g.etiket)} ›</span>
             </div>
         `).join('');
-        // Kritik uyarı varsa varsayılan açık göster
-        if (gorevler.some(g => g.seviye === 'kritik') && !sessionStorage.getItem('gorevKullaniciKapatti')) {
+
+        // Herhangi bir uyarı varsa otomatik açık gelsin (kullanıcı kapatmadıysa)
+        if (!sessionStorage.getItem('gorevKullaniciKapatti')) {
             kutu.open = true;
         }
     }
+
+    liste.innerHTML = html;
+    if (modalListe) modalListe.innerHTML = html;
 }
 
 
