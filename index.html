@@ -92,6 +92,15 @@
             </div>
         </div>
 
+        <!-- OTOMATİK GÖREV & UYARI MERKEZİ -->
+        <details id="gorevMerkezi" class="gorev-merkezi">
+            <summary>
+                <span>Bugün Yapılacaklar & Uyarı Merkezi</span>
+                <span id="gorevRozet" class="gorev-rozet gorev-rozet-temiz">0 Uyarı</span>
+            </summary>
+            <div id="gorevListeAlani" class="gorev-liste"></div>
+        </details>
+
         <!-- ANA MODÜL SEÇİCİ -->
         <div class="ana-modul-secici">
             <button type="button" class="modul-btn aktif-modul" id="btn-besiModulu" onclick="modulDegistir('besiModulu', this)">Besi Yönetimi</button>
@@ -170,7 +179,7 @@
             <!-- 4. GİDER & CARİ TAKİBİ -->
             <div id="giderSekmesi" class="sekme-icerik">
                 <div class="panel-card">
-                    <h3>Çiftlik Gideri Ekle</h3>
+                    <h3><span>Çiftlik Gideri Ekle</span><button type="button" class="btn-csv" onclick="giderleriCsvIndir()">Excel / CSV İndir</button></h3>
                     <div class="dortlu-grup">
                         <div class="form-group"><label>Tarih</label><input type="date" id="giderTarih"></div>
                         <div class="form-group"><label>Kategori</label>
@@ -192,7 +201,7 @@
 
                 <!-- CARİ / ALACAK-VERECEK -->
                 <div class="panel-card" style="margin-top: 22px;">
-                    <h3>Cari Hesap (Alacak / Verecek Takibi)</h3>
+                    <h3><span>Cari Hesap (Alacak / Verecek Takibi)</span><button type="button" class="btn-csv" onclick="carileriCsvIndir()">Excel / CSV İndir</button></h3>
                     <div class="dortlu-grup">
                         <div class="form-group"><label>Kişi / Firma</label><input type="text" id="cariKisi" placeholder="Örn: Yemci Ahmet / Kasap"></div>
                         <div class="form-group"><label>Tür</label>
@@ -325,14 +334,14 @@
         <!-- ═══ KESİM & GEÇMİŞ MODÜLÜ ═══ -->
         <div id="kesimModulu" class="modul-icerik">
             <div class="panel-card">
-                <h3><span>Kesim Geçmişi & Kâr Raporu</span></h3>
+                <h3><span>Kesim Geçmişi & Kâr Raporu</span><button type="button" class="btn-csv" onclick="kesimleriCsvIndir()">Excel / CSV İndir</button></h3>
                 <button type="button" onclick="yeniBagimsizKesimEkle()" class="btn-primary">+ Geçmiş Kesim Kaydı Ekle</button>
             </div>
             <div id="kesimOzetAlani" class="result-box" style="margin-bottom:14px; display:none;"></div>
             <div id="kesimListesiAlani" style="overflow-x: auto;"></div>
 
             <div class="panel-card" style="margin-top: 20px;">
-                <h3 style="color: #dc2626;">Zayiat / Ölüm Kayıtları</h3>
+                <h3 style="color: #dc2626;"><span>Zayiat / Ölüm Kayıtları</span><button type="button" class="btn-csv" onclick="zayiatlariCsvIndir()">Excel / CSV İndir</button></h3>
                 <div id="zayiatOzetAlani" style="margin-bottom:12px; display:none;"></div>
                 <div id="zayiatListesiAlani" style="overflow-x: auto;"></div>
             </div>
