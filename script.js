@@ -1,5 +1,5 @@
 // ═══════════════════════════════════════════════════════════════════════════
-// YILDIZ ÇİFTLİK YÖNETİM SİSTEMİ — v10
+// YILDIZ ÇİFTLİK YÖNETİM SİSTEMİ — v11
 // Hayvan Başı Dinamik Rasyon · Gerçek Kümülatif Yem Gideri · Tartım & FCR
 // İlaç Arınma Kilidi · Cari Takip · Offline SVG Grafikler · WhatsApp & PDF
 // ═══════════════════════════════════════════════════════════════════════════
@@ -594,6 +594,7 @@ function yeniYemKaydet() {
 
     yemFiyatAlaniniCiz();
     tumPatokYemGirdileriniYenile();
+    eskiStoklariAktar();
     stokGirdiAlaniniCiz();
     hesapla();
     bulutaYedekleZamanla();
@@ -1931,18 +1932,55 @@ function hesapla() {
 }
 
 // ─── DİNAMİK STOK TAKİBİ ────────────────────────────────────────────────────
+function eskiStoklariAktar() {
+    if (localStorage.getItem(APP_PREFIX + 'eskiStokAktarildi') === '1') return;
+
+    let arpaBirim = localStorage.getItem(APP_PREFIX + 'stokArpaBirim') || 'kg';
+    let arpaTorbaKg = parseFloat(localStorage.getItem(APP_PREFIX + 'arpaTorbaKg')) || 43;
+
+    let eskiArpa   = parseFloat(localStorage.getItem(APP_PREFIX + 'stokArpa'))   || 0;
+    let eskiMisir  = parseFloat(localStorage.getItem(APP_PREFIX + 'stokMisir'))  || 0;
+    let eskiYem    = parseFloat(localStorage.getItem(APP_PREFIX + 'stokYem'))    || 0;
+    let eskiSoya   = parseFloat(localStorage.getItem(APP_PREFIX + 'stokSoya'))   || 0;
+    let eskiBugday = parseFloat(localStorage.getItem(APP_PREFIX + 'stokBugday')) || 0;
+    let eskiKatki  = parseFloat(localStorage.getItem(APP_PREFIX + 'stokKatki'))  || 0;
+    let eskiSaman  = parseFloat(localStorage.getItem(APP_PREFIX + 'stokSaman'))  || 0;
+
+    let eslesme = {
+        arpa:   (arpaBirim === 'torba') ? (eskiArpa * arpaTorbaKg) : eskiArpa,
+        misir:  eskiMisir * 40, // Eski sürümde 40 kg torba olarak tutuluyordu
+        yem:    eskiYem * 50,   // Eski sürümde 50 kg torba olarak tutuluyordu
+        soya:   eskiSoya,
+        bugday: eskiBugday,
+        katki:  eskiKatki,
+        saman:  eskiSaman
+    };
+
+    Object.keys(eslesme).forEach(yemId => {
+        let yeniKey = APP_PREFIX + 'stok_' + yemId;
+        if (localStorage.getItem(yeniKey) === null && eslesme[yemId] > 0) {
+            localStorage.setItem(yeniKey, Number(eslesme[yemId].toFixed(1)).toString());
+        }
+    });
+
+    localStorage.setItem(APP_PREFIX + 'eskiStokAktarildi', '1');
+}
+
 function stokGirdiAlaniniCiz() {
     let alan = document.getElementById('dinamikStokGirdiAlani');
     if (!alan) return;
     alan.innerHTML = '';
     yemListesi.forEach(y => {
-        let kayitli = localStorage.getItem(APP_PREFIX + 'stok_' + y.id) || '';
+        let safeId = String(y.id || '').replace(/[^a-zA-Z0-9_-]/g, '');
+        let kayitli = localStorage.getItem(APP_PREFIX + 'stok_' + safeId) || '';
         let div = document.createElement('div');
         div.className = 'form-group';
         div.innerHTML = `
             <label>${escapeHTML(y.ad)} (kg)</label>
-            <input type="number" id="stok_${escapeHTML(y.id)}" value="${escapeHTML(kayitli)}" placeholder="0" oninput="stokDegisti('${escapeHTML(y.id)}', this.value)">
+            <input type="number" id="stok_${safeId}" value="${escapeHTML(kayitli)}" placeholder="0">
         `;
+        let inp = div.querySelector('input');
+        inp.addEventListener('input', () => stokDegisti(safeId, inp.value));
         alan.appendChild(div);
     });
 }
