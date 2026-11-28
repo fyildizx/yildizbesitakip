@@ -1,6 +1,6 @@
 // ═══════════════════════════════════════════════════════════════════════════
-// YILDIZ ÇİFTLİK YÖNETİM SİSTEMİ — v12
-// Hayvan Başı Dinamik Rasyon · Gerçek Kümülatif Yem Gideri · Tartım & FCR
+// YILDIZ ÇİFTLİK YÖNETİM SİSTEMİ — v13
+// Hayvan Başı Dinamik Rasyon · Tahmini Kümülatif Yem Gideri · Tartım & FCR
 // İlaç Arınma Kilidi · Cari Takip · Offline SVG Grafikler · WhatsApp & PDF
 // ═══════════════════════════════════════════════════════════════════════════
 
@@ -27,7 +27,7 @@ function promiseTimeout(promise, ms = 4000) {
 function yerelVerileriTemizle() {
     clearTimeout(bulutZamanlayici);
     Object.keys(localStorage).forEach(k => {
-        if (IZINLI_KEY_PREFIXLER.some(prefix => k.startsWith(prefix)) || k === 'sonKullanilanModul' || k === 'sonKullaniciUid') {
+        if (IZINLI_KEY_PREFIXLER.some(prefix => k.startsWith(prefix)) || k === 'sonKullanilanModul' || k === 'sonKullaniciUid' || k.startsWith('v13_base_')) {
             localStorage.removeItem(k);
         }
     });
@@ -85,12 +85,21 @@ function kayitOl() {
         .catch(error => { document.getElementById('auth-hata').innerText = "Hata: " + firebaseHataCevir(error.code); });
 }
 
-function cikisYap() {
-    uygulamaYuklendiMi = false;
-    yerelVerileriTemizle();
-    auth.signOut()
-        .catch(() => {})
-        .finally(() => location.reload());
+async function cikisYap() {
+    try {
+        if (mevcutKullanici?.uid !== 'test_kullanici_123') {
+            await promiseTimeout(verileriBulutaYedekle(), 12000);
+        }
+        await auth.signOut();
+        uygulamaYuklendiMi = false;
+        yerelVerileriTemizle();
+        location.reload();
+    } catch(e) { alert('Çıkış durduruldu: veriler eşitlenmedi. İnternet bağlantısını ve eşitleme durumunu kontrol edin.'); }
+}
+function sifreSifirla() {
+    const email = document.getElementById('auth-email').value.trim();
+    if (!email) return alert('E-posta adresinizi girin.');
+    auth.sendPasswordResetEmail(email).then(()=>alert('Şifre sıfırlama isteği gönderildi.')).catch(e=>alert(firebaseHataCevir(e.code)));
 }
 
 function gelistiriciGiris() {
@@ -105,7 +114,7 @@ function gelistiriciGiris() {
     document.getElementById('ana-uygulama').style.display = 'block';
     sessionStorage.setItem('bulutVerisiYuklendi', '1');
     syncDurumGuncelle('local', 'Test Modu (Yerel)');
-    if (!uygulamaYuklendiMi) { uygulamaBaslat(); uygulamaYuklendiMi = true; }
+    if (!uygulamaYuklendiMi) { uygulamaYuklendiMi = true; uygulamaBaslat(); }
 }
 
 function firebaseHataCevir(kod) {
@@ -139,8 +148,8 @@ auth.onAuthStateChanged((user) => {
             syncDurumGuncelle('syncing', 'Buluttan yükleniyor...');
             verileriBuluttanCek(user.uid);
         } else {
-            syncDurumGuncelle(navigator.onLine ? '' : 'local', navigator.onLine ? ('Bulutla Eşitlendi · ' + saatStr()) : 'Çevrimdışı Mod (Yerel)');
-            if (!uygulamaYuklendiMi) { uygulamaBaslat(); uygulamaYuklendiMi = true; }
+            syncDurumGuncelle(navigator.onLine ? '' : 'local', navigator.onLine ? 'Yerel veri · eşitleme kontrol ediliyor' : 'Çevrimdışı Mod (Yerel)');
+            if (!uygulamaYuklendiMi) { uygulamaYuklendiMi = true; uygulamaBaslat(); }
         }
     } else {
         uygulamaYuklendiMi = false;
@@ -178,107 +187,82 @@ function bulutaYedekleZamanla() {
     }, 1800);
 }
 
-function verileriBulutaYedekle() {
-    if (!uygulamaYuklendiMi) return Promise.resolve();
-    if (!mevcutKullanici || mevcutKullanici.uid === "test_kullanici_123") return Promise.resolve();
-    if (!navigator.onLine) {
-        syncDurumGuncelle('local', 'Çevrimdışı (Yerel Kaydedildi)');
-        return Promise.resolve();
-    }
-    const isletmeData = {};
-    for (let i = 0; i < localStorage.length; i++) {
-        const k = localStorage.key(i);
-        if (k && k.startsWith(APP_PREFIX)) {
-            isletmeData[k] = localStorage.getItem(k);
-        }
-    }
-    const metaData = {
-        isletmeListesi: localStorage.getItem('isletmeListesi') || JSON.stringify(isletmeler),
-        favoriIsletmeId: localStorage.getItem('favoriIsletmeId') || ''
-    };
-
-    return Promise.all([
-        database.ref('users/' + mevcutKullanici.uid + '/isletmeler/' + aktifIsletmeId).set(isletmeData),
-        database.ref('users/' + mevcutKullanici.uid + '/meta').set(metaData),
-        database.ref('users/' + mevcutKullanici.uid + '/_sonIsletme').set(aktifIsletmeId)
-    ])
-    .then(() => {
-        syncDurumGuncelle('', 'Bulutla Eşitlendi · ' + saatStr());
-    })
-    .catch(err => {
-        console.error("Bulut yedekleme hatası:", err);
-        syncDurumGuncelle('error', 'Eşitleme Hatası');
-    });
+// V13: hesap bazlı karşılaştırmalı yedekleme. Çakışmada hiçbir veri ezilmez.
+let v13Sync = Promise.resolve();
+function v13BaseKey(uid) { return 'v13_base_' + uid; }
+function v13Local() {
+    const out = {};
+    for (const k of Object.keys(localStorage)) if (k.startsWith('isletme_') || k === 'isletmeListesi' || k === 'favoriIsletmeId') out[k] = localStorage.getItem(k);
+    return out;
 }
-
-function verileriBuluttanCek(uid) {
-    if (uid === "test_kullanici_123") {
-        sessionStorage.setItem('bulutVerisiYuklendi', '1');
-        if (!uygulamaYuklendiMi) { uygulamaBaslat(); uygulamaYuklendiMi = true; }
-        return;
-    }
-
-    // İnternet yoksa sonsuza kadar bekleme, yerel veriyle hemen aç
-    if (!navigator.onLine) {
-        syncDurumGuncelle('local', 'Çevrimdışı Mod (Yerel Veri)');
-        sessionStorage.setItem('bulutVerisiYuklendi', '1');
-        if (!uygulamaYuklendiMi) { uygulamaBaslat(); uygulamaYuklendiMi = true; }
-        return;
-    }
-
-    // Önce meta ve _sonIsletme bilgisini çek (4 sn zaman aşımı ile)
-    promiseTimeout(
-        Promise.all([
-            database.ref('users/' + uid + '/meta').once('value'),
-            database.ref('users/' + uid + '/_sonIsletme').once('value')
-        ]),
-        4000
-    )
-    .then(([metaSnap, sonIsletmeSnap]) => {
-        const meta = metaSnap.val();
-        const bulutSonIsletme = sonIsletmeSnap.val();
-
-        if (meta) {
-            if (typeof meta.isletmeListesi === 'string' && guvenliJsonParse(meta.isletmeListesi, null)) {
-                localStorage.setItem('isletmeListesi', meta.isletmeListesi);
+function v13Flat(root) {
+    const out = {};
+    for (const group of Object.values(root?.isletmeler || {})) Object.assign(out, group);
+    for (const [id, group] of Object.entries(root || {})) if (/^\d+$/.test(id) && group && typeof group === 'object') for (const [k,v] of Object.entries(group)) if (!(k in out)) out[k]=v;
+    Object.assign(out, root?.meta || {});
+    return Object.fromEntries(Object.entries(out).filter(([k,v]) => typeof v === 'string' && (k.startsWith('isletme_') || k === 'isletmeListesi' || k === 'favoriIsletmeId')));
+}
+function v13Equal(a,b) { return JSON.stringify(Object.entries(a).sort()) === JSON.stringify(Object.entries(b).sort()); }
+function verileriBulutaYedekle() {
+    if (!mevcutKullanici || mevcutKullanici.uid === 'test_kullanici_123') return Promise.resolve();
+    const uid = mevcutKullanici.uid;
+    const task = async () => {
+        if (!navigator.onLine) throw Error('offline');
+        const base = guvenliJsonParse(localStorage.getItem(v13BaseKey(uid)), null);
+        if (!base) throw Error('Önce bulut okunmalı');
+        const local = v13Local();
+        if (v13Equal(base,local)) { syncDurumGuncelle('', 'Yerel değişiklik yok'); return; }
+        const ref = database.ref('users/'+uid);
+        await ref.once('value');
+        const result = await ref.transaction(root => {
+            if (!v13Equal(v13Flat(root),base)) return;
+            root = root || {};
+            const groups = {};
+            const ids = guvenliJsonParse(local.isletmeListesi, []);
+            for (const item of ids) groups[item.id] = {};
+            for (const [k,v] of Object.entries(local)) if (k.startsWith('isletme_')) {
+                const id = Object.keys(groups).find(id=>k.startsWith('isletme_'+id+'_'));
+                if (id) groups[id][k]=v;
             }
-            if (typeof meta.favoriIsletmeId === 'string') {
-                localStorage.setItem('favoriIsletmeId', meta.favoriIsletmeId);
+            for (const id of Object.keys(root)) if (/^\d+$/.test(id) && root[id] && typeof root[id] === 'object') delete root[id];
+            root.isletmeler=groups;
+            root.meta={isletmeListesi:local.isletmeListesi || '[]',favoriIsletmeId:local.favoriIsletmeId || ''};
+            root._sonIsletme=localStorage.getItem('aktifIsletmeId') || '1';
+            return root;
+        }, undefined, false);
+        if (!result.committed) throw Error('Çakışma: başka cihazda değişiklik var');
+        localStorage.setItem(v13BaseKey(uid),JSON.stringify(v13Flat(result.snapshot.val())));
+        syncDurumGuncelle('', 'Bulutla Eşitlendi · '+saatStr());
+    };
+    const run = v13Sync.catch(()=>{}).then(task);
+    v13Sync = run;
+    run.catch(e=>{ console.error(e); syncDurumGuncelle('error','Eşitleme durdu — yerel veriyi yedekleyin'); });
+    return run;
+}
+async function verileriBuluttanCek(uid) {
+    try {
+        const root = (await promiseTimeout(database.ref('users/'+uid).once('value'),8000)).val();
+        const remote = v13Flat(root);
+        const local = v13Local();
+        const base = guvenliJsonParse(localStorage.getItem(v13BaseKey(uid)),null);
+        if ((base && !v13Equal(local,base)) || (!base && Object.keys(local).some(k=>k.startsWith('isletme_')) && Object.keys(remote).length && !v13Equal(local,remote))) {
+            if (!base) { syncDurumGuncelle('error','V12 yerel/bulut farkı — yedek alın'); alert('V12 yerel ve bulut verileri farklı. Otomatik üzerine yazma kapalı. JSON yedeği alın ve kayıtları karşılaştırın.'); }
+            else if (!v13Equal(base,remote)) syncDurumGuncelle('error','Çakışma — yerel veri korundu');
+        } else {
+            if (Object.keys(remote).length) {
+                for (const k of Object.keys(local)) localStorage.removeItem(k);
+                for (const [k,v] of Object.entries(remote)) localStorage.setItem(k,v);
             }
+            localStorage.setItem(v13BaseKey(uid),JSON.stringify(remote));
         }
-
-        // Yerelde özellikle seçilmiş işletme yoksa buluttaki _sonIsletme'yi kullan
-        let yerelAktif = localStorage.getItem('aktifIsletmeId');
-        let hedefId = yerelAktif || (bulutSonIsletme ? String(bulutSonIsletme) : '') || (meta && meta.favoriIsletmeId ? String(meta.favoriIsletmeId) : '') || '1';
-        localStorage.setItem('aktifIsletmeId', hedefId);
-
-        return promiseTimeout(
-            Promise.all([
-                database.ref('users/' + uid + '/isletmeler/' + hedefId).once('value'),
-                database.ref('users/' + uid + '/' + hedefId).once('value')
-            ]),
-            4000
-        );
-    })
-    .then(([yeniSnap, eskiSnap]) => {
-        const data = yeniSnap.val() || eskiSnap.val();
-        if (data && typeof data === 'object') {
-            const sonuc = yedekVerisiniDogrula(data, true);
-            if (sonuc.gecerli) {
-                Object.keys(sonuc.temizVeri).forEach(key => {
-                    localStorage.setItem(key, sonuc.temizVeri[key]);
-                });
-            }
-        }
-        sessionStorage.setItem('bulutVerisiYuklendi', '1');
+        if (!base && !Object.keys(remote).length) localStorage.setItem(v13BaseKey(uid),'{}');
+        sessionStorage.setItem('bulutVerisiYuklendi','1');
         location.reload();
-    })
-    .catch((err) => {
-        console.warn("Bulut okuma zaman aşımı veya hata, yerel veriyle devam ediliyor:", err);
-        syncDurumGuncelle('local', 'Çevrimdışı / Yerel Veri');
-        sessionStorage.setItem('bulutVerisiYuklendi', '1');
-        if (!uygulamaYuklendiMi) { uygulamaBaslat(); uygulamaYuklendiMi = true; }
-    });
+    } catch(e) {
+        syncDurumGuncelle('local','Yerel veri — bulut okunamadı');
+        sessionStorage.setItem('bulutVerisiYuklendi','1');
+        if (!uygulamaYuklendiMi) { uygulamaYuklendiMi=true; uygulamaBaslat(); }
+    }
 }
 
 function escapeHTML(str) {
@@ -869,7 +853,7 @@ function favoriIsletmeKaydet(hedefId) {
 function yedekAl() {
     let yedekVerisi = {};
     Object.keys(localStorage).forEach(key => {
-        if (key.startsWith(APP_PREFIX) || key === 'isletmeListesi' || key === 'aktifIsletmeId' || key === 'favoriIsletmeId') {
+        if (key.startsWith('isletme_') || key === 'isletmeListesi' || key === 'aktifIsletmeId' || key === 'favoriIsletmeId') {
             yedekVerisi[key] = localStorage.getItem(key);
         }
     });
@@ -1063,13 +1047,14 @@ window.onload = function() {
         }
     }, 1500);
 
-    if (sessionStorage.getItem('bulutVerisiYuklendi') && !uygulamaYuklendiMi) {
+    if (mevcutKullanici && sessionStorage.getItem('bulutVerisiYuklendi') && !uygulamaYuklendiMi) {
         uygulamaBaslat();
         uygulamaYuklendiMi = true;
     }
 };
 
 function uygulamaBaslat() {
+    localStorage.setItem("isletmeListesi",JSON.stringify(isletmeler));
     isletmeDropdownDoldur();
     yemListesiniYukle();
     sablonlariYukle();
@@ -1202,7 +1187,7 @@ function gunlukOtomatikGuncelle() {
                 }
             });
 
-            // 2) Aktif patokların kilosunu ve GERÇEK KÜMÜLATİF YEM MALİYETİNİ güncelle
+            // 2) Aktif patokların kilosunu ve TAHMİNİ KÜMÜLATİF YEM MALİYETİNİ güncelle
             for (let i = 1; i <= patokSayisi; i++) {
                 let aktifEl = document.getElementById('p' + i + '_aktif');
                 if (aktifEl && !aktifEl.checked) continue;
@@ -1397,6 +1382,7 @@ function gecmisYemTahminiDoldur(pId) {
 }
 
 function patokSil(silId) {
+    if (Number(document.getElementById("p"+silId+"_sayi")?.value)>0 || aktifArinmaKontrol(silId).length) return alert("Hayvan veya aktif arınma kaydı bulunan patok silinemez.");
     if (patokSayisi <= 1) {
         alert("Sistemde en az 1 patok kalmalıdır!");
         return;
@@ -1569,7 +1555,7 @@ function tartimListele(pId) {
                 <div class="metric-box-val" style="color:var(--brand);">${gercekGCAA > 0 ? gercekGCAA.toFixed(2) + ' kg/gün' : '—'}</div>
             </div>
             <div class="metric-box">
-                <div class="metric-box-label">FCR (KM Bazlı)</div>
+                <div class="metric-box-label">Tahmini FCR (KM Bazlı)</div>
                 <div class="metric-box-val" style="color:var(--purple);">${fcrKM > 0 ? fcrKM.toFixed(2) : '—'}</div>
             </div>
             <div class="metric-box">
@@ -1577,7 +1563,7 @@ function tartimListele(pId) {
                 <div class="metric-box-val" style="font-size:13px;">${fcrYorum || '—'}</div>
             </div>
         </div>
-        ${aciklama ? `<div style="font-size:11px; color:var(--text-muted); margin-bottom:6px;">${aciklama} · 1 kg canlı ağırlık artışı için <strong>${fcrKM > 0 ? fcrKM.toFixed(2) : '—'} kg</strong> kuru madde tüketiliyor.</div>` : ''}
+        ${aciklama ? `<div style="font-size:11px; color:var(--text-muted); margin-bottom:6px;">${aciklama} · 1 kg canlı ağırlık artışı için <strong>${fcrKM > 0 ? fcrKM.toFixed(2) : '—'} kg</strong> kuru madde tüketimi tahmin ediliyor.</div>` : ''}
     `;
 
     let tablo = document.createElement('table');
@@ -1857,7 +1843,7 @@ function hesapla() {
                         <strong>Maliyet Özeti (Hayvan Başı)</strong><br>
                         1 kg Net Etin Yem Maliyeti: <strong style="color:var(--red);">${birimKarkasMaliyet.toFixed(2)} ₺</strong><br>
                         Alış Maliyeti: ${alisFiyati.toFixed(2)} ₺<br>
-                        Toplam Yem Gideri: <strong>${toplamYedirilenYem.toFixed(2)} ₺</strong> <span style="font-size:10.5px; color:#64748b;">(${gercekYemKullanildi ? 'Gerçek Kümülatif' : 'Tahmini'})</span><br>
+                        Toplam Yem Gideri: <strong>${toplamYedirilenYem.toFixed(2)} ₺</strong> <span style="font-size:10.5px; color:#64748b;">(${gercekYemKullanildi ? 'Tahmini Kümülatif' : 'Tahmini'})</span><br>
                         ${patokGenelPay > 0 ? `Genel Gider Payı: <strong>${patokGenelPay.toFixed(2)} ₺</strong><br>` : ''}
                         <strong>Güncel Toplam Maliyet: <span style="color:var(--red);">${guncelMaliyet.toFixed(2)} ₺</span></strong>
                     </div>
@@ -2094,6 +2080,8 @@ function saglikListele() {
 }
 
 function saglikSil(id) {
+    const record=guvenliJsonParse(localStorage.getItem(APP_PREFIX+'saglik'),[]).find(k=>k.id===id);
+    if(record && aktifArinmaKontrol(record.patok).length) return alert('Aktif arınma bulunan patokta sağlık kaydı silinemez.');
     if (!confirm("Bu sağlık kaydını silmek istediğinize emin misiniz?")) return;
     let kayitlar = JSON.parse(localStorage.getItem(APP_PREFIX + 'saglik')) || [];
     kayitlar = kayitlar.filter(k => k.id !== id);
@@ -2621,7 +2609,7 @@ function patokuKesimeGonder(pId) {
         let mesaj = "DİKKAT — İLAÇ ARINMA SÜRESİ DOLMADI!\n\n" +
             arinmalar.map(a => `• ${a.ilac}: ${a.kalan} gün kaldı (Bitiş: ${a.bitis})`).join('\n') +
             "\n\nYine de kesim işlemine devam etmek istiyor musunuz?";
-        if (!confirm(mesaj)) return;
+        alert(mesaj.replace("Yine de kesim işlemine devam etmek istiyor musunuz?", "Kesim kaydı engellendi.")); return;
     }
 
     let ckg = parseFloat(document.getElementById('p' + pId + '_kg').value) || 0;
@@ -2712,7 +2700,8 @@ function kesimModalKaydet() {
     let karkas = parseFloat(document.getElementById('kesimModal_karkas').value) || 0;
     let maliyet = parseFloat(document.getElementById('kesimModal_maliyet').value) || 0;
 
-    if (sayi <= 0 || karkas <= 0 || fiyat <= 0) { alert("Lütfen sayı, karkas ağırlığı ve fiyat bilgilerini eksiksiz giriniz."); return; }
+    if (islemTipi === 'patok_gonder' && aktifArinmaKontrol(pId).length) return alert('Arınma süresi dolmadan kesim kaydı yapılamaz.');
+    if (!Number.isInteger(sayi) || sayi <= 0 || karkas <= 0 || fiyat <= 0) { alert("Lütfen sayı, karkas ağırlığı ve fiyat bilgilerini eksiksiz giriniz."); return; }
 
     let kayitlar = JSON.parse(localStorage.getItem(APP_PREFIX + 'kesimler')) || [];
     let toplamKarkas = sayi * karkas;
@@ -2823,7 +2812,7 @@ function hareketModalKaydet() {
     let kaynakSayiEl = document.getElementById('p' + pId + '_sayi');
     let kaynakSayi = parseFloat(kaynakSayiEl.value) || 0;
 
-    if (adet <= 0 || adet > kaynakSayi) {
+    if (!Number.isInteger(adet) || adet <= 0 || adet > kaynakSayi) {
         alert("Geçerli bir hayvan sayısı giriniz (1 ile " + kaynakSayi + " arası).");
         return;
     }
@@ -2838,6 +2827,19 @@ function hareketModalKaydet() {
         let kaynakKg = parseFloat(document.getElementById('p' + pId + '_kg').value) || 0;
         let hedefKg  = parseFloat(document.getElementById('p' + hedefId + '_kg').value) || 0;
 
+        if (hedefId === pId) return alert('Aynı patoğa transfer yapılamaz.');
+        const sourceKey=APP_PREFIX+'kupeler_p'+pId, targetKey=APP_PREFIX+'kupeler_p'+hedefId;
+        const source=guvenliJsonParse(localStorage.getItem(sourceKey),[]), target=guvenliJsonParse(localStorage.getItem(targetKey),[]);
+        if (source.length && adet !== kaynakSayi) return alert('Küpe kayıtlı patokta kısmi transfer V13 güvenlik nedeniyle kapalı. Tam transfer yapın.');
+        if (source.some(k=>target.some(t=>t.kupeNo===k.kupeNo))) return alert('Hedefte aynı küpe numarası var.');
+        for (const alan of ['alisFiyati','alisKg','birikmisYem']) {
+            const a=document.getElementById('p'+pId+'_'+alan), b=document.getElementById('p'+hedefId+'_'+alan);
+            b.value=((hedefSayi*(Number(b.value)||0)+adet*(Number(a.value)||0))/(hedefSayi+adet)).toFixed(2);
+        }
+        if (source.length) { localStorage.setItem(targetKey,JSON.stringify(target.concat(source))); localStorage.setItem(sourceKey,'[]'); }
+        const health=guvenliJsonParse(localStorage.getItem(APP_PREFIX+'saglik'),[]);
+        const copied=health.filter(k=>String(k.patok)===String(pId)).map((k,i)=>({...k,id:Date.now()+i,patok:String(hedefId)}));
+        localStorage.setItem(APP_PREFIX+'saglik',JSON.stringify(health.concat(copied)));
         let yeniHedefSayi = hedefSayi + adet;
         if (kaynakKg > 0) {
             let yeniHedefKg = (hedefSayi > 0 && hedefKg > 0)
@@ -3144,6 +3146,7 @@ function kupeKaydet(pId) {
 
     if (!kupeNo) { alert("Lütfen Küpe No giriniz."); return; }
 
+    for(let i=1;i<=patokSayisi;i++) if(i!==pId && guvenliJsonParse(localStorage.getItem(APP_PREFIX+'kupeler_p'+i),[]).some(k=>k.kupeNo.toLowerCase()===kupeNo.toLowerCase())) return alert('Bu küpe başka patokta kayıtlı.');
     let kayitlar = guvenliJsonParse(localStorage.getItem(APP_PREFIX + 'kupeler_p' + pId), []);
     let idx = kayitlar.findIndex(k => k.kupeNo.toLowerCase() === kupeNo.toLowerCase());
     let yeniKayit = {

@@ -25,7 +25,7 @@
         <input type="password" id="auth-sifre" placeholder="Şifreniz">
         <button type="button" id="btn-giris" onclick="girisYap()" class="btn-primary">Giriş Yap</button>
         <button type="button" id="btn-kayit" onclick="kayitOl()" class="btn-secondary" style="margin-top:8px;">Yeni Hesap Oluştur</button>
-        <div class="auth-divider">veya</div>
+        <button type="button" class="btn-secondary" onclick="sifreSifirla()">Şifremi unuttum</button><div class="auth-divider">veya</div>
         <button type="button" id="btn-google" onclick="googleIleGiris()" class="btn-blue">Google ile Devam Et</button>
         <button type="button" id="btn-test-giris" onclick="gelistiriciGiris()" class="btn-pill" style="display:none; width:100%; margin-top:10px; padding:10px;">Geliştirici / Test Girişi</button>
         <p id="auth-hata" style="color:#dc2626; font-size:12px; margin-top:12px; font-weight:600;"></p>
@@ -173,7 +173,7 @@
                         <div class="form-group"><label>Doz / Not</label><input type="text" id="saglikDoz" placeholder="Örn: 5 ml"></div>
                     </div>
                     <div class="form-group">
-                        <label>Et Arınma Süresi (Gün) <span style="font-size:11px; color:var(--text-muted); font-weight:400;">(Yoksa 0 bırakın — süresi dolmadan kesimde uyarır)</span></label>
+                        <label>Et Arınma Süresi (Gün) <span style="font-size:11px; color:var(--text-muted); font-weight:400;">(Yoksa 0 bırakın — süresi dolmadan kesimi engeller)</span></label>
                         <input type="number" id="saglikArinma" value="0" min="0" placeholder="Örn: 28">
                     </div>
                     <button type="button" onclick="saglikKaydet()" class="btn-purple" style="margin-top: 8px;">Sağlık Kaydını Ekle</button>
@@ -590,7 +590,7 @@
   const database = firebase.database();
 </script>
 
-<script src="script.js"></script>
+<script src="script.js?v=13"></script>
 
 <script>
   if ('serviceWorker' in navigator) {

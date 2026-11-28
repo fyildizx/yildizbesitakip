@@ -1,44 +1,11 @@
-const CACHE_NAME = 'yildiz-ciftlik-v12';
-const CACHE_FILES = [
-    'index.html',
-    'script.js',
-    'style.css',
-    'manifest.json'
-];
-
-self.addEventListener('install', (event) => {
-    event.waitUntil(
-        caches.open(CACHE_NAME).then((cache) => cache.addAll(CACHE_FILES))
-    );
-    self.skipWaiting();
-});
-
-self.addEventListener('activate', (event) => {
-    event.waitUntil(
-        caches.keys().then((keys) =>
-            Promise.all(keys.filter(k => k !== CACHE_NAME).map(k => caches.delete(k)))
-        )
-    );
-    self.clients.claim();
-});
-
-self.addEventListener('fetch', (event) => {
-    if (event.request.method !== 'GET') return;
-
-    const url = event.request.url;
-    if (url.includes('firebaseio.com') || url.includes('googleapis.com') || url.includes('gstatic.com')) {
-        return;
-    }
-
-    event.respondWith(
-        fetch(event.request)
-            .then((networkResponse) => {
-                const responseClone = networkResponse.clone();
-                caches.open(CACHE_NAME).then((cache) => {
-                    cache.put(event.request, responseClone);
-                });
-                return networkResponse;
-            })
-            .catch(() => caches.match(event.request))
-    );
+const CACHE_NAME = 'yildiz-ciftlik-v13';
+const CORE = ['index.html','script.js?v=13','style.css','manifest.json','logo.png','logo-512.png'];
+const SDK = ['app','auth','database'].map(x=>'https://www.gstatic.com/firebasejs/10.8.0/firebase-'+x+'-compat.js');
+self.addEventListener('install', e=>e.waitUntil((async()=>{const c=await caches.open(CACHE_NAME); await c.addAll(CORE); await Promise.allSettled(SDK.map(u=>c.add(u))); await self.skipWaiting();})()));
+self.addEventListener('activate',e=>e.waitUntil((async()=>{for(const k of await caches.keys()) if(k.startsWith('yildiz-ciftlik-')&&k!==CACHE_NAME) await caches.delete(k); await self.clients.claim();})()));
+self.addEventListener('fetch',e=>{
+ const r=e.request,u=new URL(r.url); if(r.method!=='GET') return;
+ const sdk=SDK.includes(r.url); if(!sdk && u.origin!==self.location.origin) return;
+ if(!sdk && r.mode!=='navigate' && !CORE.some(x=>new URL(x,self.registration.scope).href===r.url)) return;
+ e.respondWith((async()=>{const c=await caches.open(CACHE_NAME); try {const res=await fetch(r); if(res.ok) await c.put(r,res.clone()); return res;} catch(err){const cached=await c.match(r); if(cached) return cached; if(r.mode==='navigate') return c.match('index.html'); throw err;}})());
 });
