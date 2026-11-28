@@ -74,6 +74,8 @@
                     <div class="form-group"><label>Mısır Flake (40kg)</label><input type="number" id="fiyatMisir" step="0.1"></div>
                     <div class="form-group"><label>Yem (50kg)</label><input type="number" id="fiyatYem" step="0.1"></div>
                     <div class="form-group"><label>Soya Küspesi (kg/TL)</label><input type="number" id="fiyatSoya" step="0.1"></div>
+                    <div class="form-group"><label>Buğday (kg/TL)</label><input type="number" id="fiyatBugday" step="0.1"></div>
+                    <div class="form-group"><label>Katkı / Premiks (kg/TL)</label><input type="number" id="fiyatKatki" step="0.1" placeholder="Soda/Mermer/Vit"></div>
                     <div class="form-group"><label>Saman (kg/TL)</label><input type="number" id="fiyatSaman" step="0.1"></div>
                 </div>
                 <div id="patoklar"></div>
@@ -85,8 +87,12 @@
 
             <div id="finansSekmesi" class="sekme-icerik">
                 <h3>Birim Maliyetler ve Kâr/Zarar Takibi</h3>
-                <div class="fiyat-grid">
+                <div class="fiyat-grid" style="display:block;">
                     <div class="form-group"><label>Güncel Karkas Et Fiyatı (TL/kg)</label><input type="number" id="guncelEtFiyati" placeholder="Örn: 350"></div>
+                    <label class="checkbox-satir">
+                        <input type="checkbox" id="genelGiderDahilEt">
+                        <span><strong>Genel Giderleri Dahil Et:</strong> Giderler sekmesindeki toplam tutarı aktif hayvan başına paylaştır.</span>
+                    </label>
                 </div>
                 <div id="finansPatoklar"></div>
             </div>
@@ -113,6 +119,8 @@
                     <div class="form-group"><label>Mısır Flake (Toplam Torba)</label><input type="number" id="stokMisir"></div>
                     <div class="form-group"><label>Fabrika Yemi (Toplam Torba)</label><input type="number" id="stokYem"></div>
                     <div class="form-group"><label>Soya Küspesi (Toplam kg)</label><input type="number" id="stokSoya"></div>
+                    <div class="form-group"><label>Buğday (Toplam kg)</label><input type="number" id="stokBugday"></div>
+                    <div class="form-group"><label>Katkı / Premiks (Toplam kg)</label><input type="number" id="stokKatki"></div>
                     <div class="form-group"><label>Saman (Toplam kg)</label><input type="number" id="stokSaman"></div>
                 </div>
                 <div id="stokSonucAlani" style="display:none; margin-top: 20px;"></div>
@@ -249,6 +257,10 @@
             <button type="button" onclick="yeniBagimsizKesimEkle()" style="background-color: #27ae60; margin-bottom: 15px;">+ GEÇMİŞ KESİM KAYDI EKLE</button>
             <div id="kesimOzetAlani" class="result-box" style="margin-bottom:15px; display:none; background:#fdf2e9; border-color:#d35400;"></div>
             <div id="kesimListesiAlani" style="overflow-x: auto;"></div>
+
+            <h3 style="margin-top: 25px; color: #c0392b;">⚠️ Zayiat / Ölüm Kayıtları</h3>
+            <div id="zayiatOzetAlani" class="result-box" style="margin-bottom:15px; display:none; background:#fdedec; border-color:#c0392b;"></div>
+            <div id="zayiatListesiAlani" style="overflow-x: auto;"></div>
         </div>
 
         <div class="sayac-bar" style="background: #ecf0f1; padding: 10px; border-radius: 8px; margin-top: 25px; margin-bottom: 10px; text-align: center; border: 1px solid #bdc3c7;">
@@ -282,6 +294,7 @@
     </div>
 </div>
 
+<!-- KESİM MODALI (TAM + KISMİ KESİM DESTEKLİ) -->
 <div id="kesimModal" style="display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.8); z-index:9999; justify-content:center; align-items:center;">
     <div style="background:white; padding:20px; border-radius:10px; width:90%; max-width:450px; max-height:90vh; overflow-y:auto;">
         <h3 id="kesimModal_baslik" style="margin-top:0; border-bottom: 1px solid #ccc; padding-bottom:10px;">Kesim İşlemi</h3>
@@ -289,12 +302,13 @@
         <input type="hidden" id="kesimModal_islemTipi">
         <input type="hidden" id="kesimModal_hedefKayitId">
         <input type="hidden" id="kesimModal_pId">
+        <input type="hidden" id="kesimModal_birimMaliyet">
 
         <div class="form-group" id="alan_isim"><label>Grup / Patok Adı</label><input type="text" id="kesimModal_isim"></div>
         <div class="form-group" id="alan_tarih"><label>Kesim Tarihi</label><input type="date" id="kesimModal_tarih"></div>
         
         <div class="ikili-grup">
-            <div class="form-group"><label id="lbl_sayi">Hayvan Sayısı</label><input type="number" id="kesimModal_sayi"></div>
+            <div class="form-group"><label id="lbl_sayi">Hayvan Sayısı</label><input type="number" id="kesimModal_sayi" oninput="kesimModalSayiDegisti()"></div>
             <div class="form-group"><label>Kesim Fiyatı (TL/kg)</label><input type="number" id="kesimModal_fiyat"></div>
         </div>
         <div class="ikili-grup">
@@ -307,9 +321,63 @@
             <input type="number" id="kesimModal_maliyet">
         </div>
 
+        <label id="kesimModal_yemOrantilaWrap" class="checkbox-satir" style="display:none;">
+            <input type="checkbox" id="kesimModal_yemOrantila" checked>
+            <span><strong>Kısmi kesimde</strong> kalan hayvanlara göre patok toplam yem miktarını orantılı düşür.</span>
+        </label>
+
         <div style="display:flex; gap:10px; margin-top:20px;">
             <button type="button" onclick="kesimModalKaydet()" style="background:#27ae60; flex:1; padding:12px; font-weight:bold; color:white; border:none; border-radius:6px;">KAYDET</button>
             <button type="button" onclick="document.getElementById('kesimModal').style.display='none'" style="background:#7f8c8d; flex:1; padding:12px; font-weight:bold; color:white; border:none; border-radius:6px;">İPTAL</button>
+        </div>
+    </div>
+</div>
+
+<!-- PATOK TRANSFER & ZAYİAT MODALI -->
+<div id="hareketModal" style="display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.8); z-index:9999; justify-content:center; align-items:center;">
+    <div style="background:white; padding:20px; border-radius:10px; width:90%; max-width:450px; max-height:90vh; overflow-y:auto;">
+        <h3 id="hareketModal_baslik" style="margin-top:0; border-bottom: 1px solid #ccc; padding-bottom:10px;">Patok Hareketi</h3>
+        <input type="hidden" id="hareketModal_pId">
+
+        <div class="form-group">
+            <label>İşlem Türü</label>
+            <select id="hareketModal_tip" onchange="hareketTipDegisti()">
+                <option value="transfer">🔄 Başka Patoğa Transfer Et</option>
+                <option value="zayiat">⚠️ Zayiat / Ölüm Kaydı Düş</option>
+            </select>
+        </div>
+
+        <div class="ikili-grup">
+            <div class="form-group"><label>Hayvan Sayısı</label><input type="number" id="hareketModal_sayi" min="1"></div>
+            <div class="form-group"><label>Tarih</label><input type="date" id="hareketModal_tarih"></div>
+        </div>
+
+        <div id="hareketModal_transferAlani">
+            <div class="form-group">
+                <label>Hedef Patok</label>
+                <select id="hareketModal_hedefPatok"></select>
+            </div>
+        </div>
+
+        <div id="hareketModal_zayiatAlani" style="display:none;">
+            <div class="form-group">
+                <label>Zayiat Nedeni / Açıklama</label>
+                <input type="text" id="hareketModal_neden" placeholder="Örn: Şişkinlik, solunum enfeksiyonu...">
+            </div>
+            <div class="form-group">
+                <label>Tahmini Maddi Kayıp (TL) <span style="font-size:10px; color:#7f8c8d;">(Otomatik hesaplanır)</span></label>
+                <input type="number" id="hareketModal_kayip">
+            </div>
+        </div>
+
+        <label class="checkbox-satir">
+            <input type="checkbox" id="hareketModal_yemOrantila" checked>
+            <span>Patok toplam yem miktarlarını hayvan sayısına göre orantılı güncelle.</span>
+        </label>
+
+        <div style="display:flex; gap:10px; margin-top:20px;">
+            <button type="button" onclick="hareketModalKaydet()" style="background:#2980b9; flex:1; padding:12px; font-weight:bold; color:white; border:none; border-radius:6px;">UYGULA</button>
+            <button type="button" onclick="document.getElementById('hareketModal').style.display='none'" style="background:#7f8c8d; flex:1; padding:12px; font-weight:bold; color:white; border:none; border-radius:6px;">İPTAL</button>
         </div>
     </div>
 </div>

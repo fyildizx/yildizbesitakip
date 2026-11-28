@@ -39,7 +39,7 @@ h2, h3 { color: #2c3e50; margin-bottom: 10px; border-bottom: 2px solid #ecf0f1; 
 .ikili-grup { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 10px; }
 .uclu-grup { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; margin-bottom: 10px; }
 .dortlu-grup { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 10px; }
-.grid-5 { display: grid; grid-template-columns: repeat(auto-fit, minmax(75px, 1fr)); gap: 8px; }
+.grid-5 { display: grid; grid-template-columns: repeat(auto-fit, minmax(85px, 1fr)); gap: 8px; }
 .patok-card { border: 1px solid #ddd; padding: 15px; border-radius: 8px; margin-bottom: 15px; background: #fafafa; }
 .form-group { margin-bottom: 5px; }
 label { display: block; font-size: 13px; font-weight: bold; margin-bottom: 4px; color: #34495e; }
@@ -57,7 +57,14 @@ button { width: 100%; padding: 12px; color: white; border: none; border-radius: 
 .tuketim-kutu { font-size: 12px; color: #444; margin-top: 8px; background: #fff; padding: 8px; border-radius: 5px; border: 1px dashed #27ae60; }
 .deger-kutu { margin-top: 8px; font-weight: bold; color: #16a085; }
 .oneri-kutu { margin-top: 5px; font-weight: bold; color: #2980b9; font-size: 12px; padding: 5px; background: #ebf5fb; border-radius: 4px; border-left: 3px solid #2980b9; }
-.hedef-kutu { margin-top: 5px; font-weight: bold; color: #8e44ad; font-size: 12px; padding: 5px; border-radius: 4px; border-left: 3px solid #8e44ad; }
+.hedef-kutu { margin-top: 5px; font-weight: bold; color: #8e44ad; font-size: 12px; padding: 6px; border-radius: 4px; border-left: 3px solid #8e44ad; }
+.uyari-kirmizi { margin-top: 6px; padding: 7px 8px; background: #fdedec; color: #c0392b; border: 1px solid #e74c3c; border-left: 4px solid #c0392b; border-radius: 4px; font-size: 12px; font-weight: bold; }
+.uyari-sari { margin-top: 6px; padding: 7px 8px; background: #fef9e7; color: #b7950b; border: 1px solid #f1c40f; border-left: 4px solid #f39c12; border-radius: 4px; font-size: 12px; font-weight: bold; }
+.uyari-yesil { margin-top: 6px; padding: 7px 8px; background: #eafaf1; color: #1e8449; border: 1px solid #a9dfbf; border-left: 4px solid #27ae60; border-radius: 4px; font-size: 12px; font-weight: bold; }
+.projeksiyon-kutu { margin-top: 8px; padding: 8px; background: #f4ecf7; border: 1px solid #8e44ad; border-left: 4px solid #8e44ad; border-radius: 5px; font-size: 12px; color: #2c3e50; }
+.basabas-kutu { margin-top: 8px; padding: 8px; background: #fef5e7; border: 1px solid #f39c12; border-left: 4px solid #e67e22; border-radius: 5px; font-size: 12px; color: #2c3e50; }
+.checkbox-satir { display: flex; align-items: center; gap: 8px; font-size: 12px; color: #2c3e50; cursor: pointer; margin-top: 8px; padding: 8px; background: #ebf5fb; border: 1px solid #aed6f1; border-radius: 6px; }
+.checkbox-satir input[type="checkbox"] { width: 16px; height: 16px; margin: 0; }
 .result-box { margin-top: 20px; background: #fdfefe; padding: 15px; border-radius: 8px; border: 2px solid #2c3e50; }
 .genel-toplam { font-size: 1.1em; font-weight: bold; text-align: center; color: #2c3e50; margin-bottom: 10px; }
 .tuketim-ozet { background: #fff3e0; padding: 10px; border-radius: 5px; font-size: 13px; border: 1px solid #e67e22; color: #d35400; margin-bottom: 10px; }
