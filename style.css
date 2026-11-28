@@ -1326,3 +1326,67 @@ button:active { transform: scale(0.99); }
     color: var(--text-muted);
     margin-bottom: 10px;
 }
+
+
+/* ─── YEM EKLEME MODALI (LİSTEDEN SEÇ / MANUEL) ─── */
+.yem-mod-secici {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 5px;
+    background: var(--surface-soft);
+    border: 1px solid var(--border);
+    padding: 4px;
+    border-radius: 10px;
+    margin-bottom: 14px;
+}
+.yem-mod-btn {
+    padding: 8px;
+    font-size: 12.5px;
+    font-weight: 700;
+    color: var(--text-muted);
+    background: transparent;
+    border: none;
+    border-radius: 7px;
+    cursor: pointer;
+}
+.yem-mod-btn.aktif {
+    background: var(--surface);
+    color: var(--brand);
+    box-shadow: var(--shadow-sm);
+}
+.yem-ozet-pill {
+    font-size: 11.5px;
+    color: #065f46;
+    background: var(--brand-soft);
+    border: 1px solid var(--brand-border);
+    border-radius: 8px;
+    padding: 8px 10px;
+    margin-top: 6px;
+    margin-bottom: 10px;
+    font-weight: 600;
+}
+.yem-gelismis-detay {
+    margin-top: 10px;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    background: var(--surface-soft);
+    overflow: hidden;
+}
+.yem-gelismis-detay summary {
+    padding: 9px 12px;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--text-muted);
+    cursor: pointer;
+    list-style: none;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+}
+.yem-gelismis-detay summary::after { content: "▾"; }
+.yem-gelismis-detay[open] summary::after { transform: rotate(180deg); }
+.yem-gelismis-ic {
+    padding: 10px 12px 6px;
+    border-top: 1px solid var(--border);
+    background: var(--surface);
+}

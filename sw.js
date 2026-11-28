@@ -1,4 +1,4 @@
-const CACHE_NAME = 'yildiz-ciftlik-v9';
+const CACHE_NAME = 'yildiz-ciftlik-v10';
 const CACHE_FILES = [
     'index.html',
     'script.js',

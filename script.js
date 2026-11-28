@@ -1,5 +1,5 @@
 // ═══════════════════════════════════════════════════════════════════════════
-// YILDIZ ÇİFTLİK YÖNETİM SİSTEMİ — v9
+// YILDIZ ÇİFTLİK YÖNETİM SİSTEMİ — v10
 // Hayvan Başı Dinamik Rasyon · Gerçek Kümülatif Yem Gideri · Tartım & FCR
 // İlaç Arınma Kilidi · Cari Takip · Offline SVG Grafikler · WhatsApp & PDF
 // ═══════════════════════════════════════════════════════════════════════════
@@ -411,27 +411,184 @@ function yemFiyatDegisti(yemId, val) {
     }
 }
 
+const HAZIR_YEM_KUTUPHANESI = [
+    // Kaba Yemler
+    { key: 'misir_silaji',   grup: 'Kaba Yemler',          ad: 'Mısır Silajı',            tip: 'kaba',  hp: 8.0,  me: 2.40, km: 32, birim: 'ton' },
+    { key: 'yonca_kuru',     grup: 'Kaba Yemler',          ad: 'Yonca Kuru Otu',          tip: 'kaba',  hp: 16.0, me: 2.15, km: 88, birim: 'kg' },
+    { key: 'fig_otu',        grup: 'Kaba Yemler',          ad: 'Fiğ Kuru Otu',            tip: 'kaba',  hp: 14.0, me: 2.10, km: 88, birim: 'kg' },
+    { key: 'yulaf_otu',      grup: 'Kaba Yemler',          ad: 'Yulaf Kuru Otu',          tip: 'kaba',  hp: 9.0,  me: 2.00, km: 88, birim: 'kg' },
+    { key: 'cayir_otu',      grup: 'Kaba Yemler',          ad: 'Çayır Kuru Otu',          tip: 'kaba',  hp: 8.5,  me: 1.95, km: 88, birim: 'kg' },
+    { key: 'bugday_samani',  grup: 'Kaba Yemler',          ad: 'Buğday / Arpa Samanı',    tip: 'kaba',  hp: 3.5,  me: 1.40, km: 90, birim: 'kg' },
+    { key: 'mercimek_samani',grup: 'Kaba Yemler',          ad: 'Mercimek Samanı',         tip: 'kaba',  hp: 6.5,  me: 1.65, km: 90, birim: 'kg' },
+
+    // Tahıllar & Enerji
+    { key: 'arpa_ezme',      grup: 'Tahıllar & Enerji',    ad: 'Arpa Ezme',               tip: 'kesif', hp: 11.0, me: 2.80, km: 88, birim: 'kg' },
+    { key: 'misir_flake',    grup: 'Tahıllar & Enerji',    ad: 'Mısır Flake',             tip: 'kesif', hp: 8.5,  me: 3.10, km: 88, birim: 'torba40' },
+    { key: 'misir_kirma',    grup: 'Tahıllar & Enerji',    ad: 'Mısır Kırması',           tip: 'kesif', hp: 8.5,  me: 3.05, km: 88, birim: 'kg' },
+    { key: 'bugday_ezme',    grup: 'Tahıllar & Enerji',    ad: 'Buğday',                  tip: 'kesif', hp: 12.5, me: 3.05, km: 88, birim: 'kg' },
+    { key: 'yulaf_tane',     grup: 'Tahıllar & Enerji',    ad: 'Yulaf Tane',              tip: 'kesif', hp: 11.5, me: 2.65, km: 89, birim: 'kg' },
+    { key: 'tritikale',      grup: 'Tahıllar & Enerji',    ad: 'Tritikale',               tip: 'kesif', hp: 12.0, me: 2.95, km: 88, birim: 'kg' },
+    { key: 'bugday_kepegi',  grup: 'Tahıllar & Enerji',    ad: 'Buğday Kepeği',           tip: 'kesif', hp: 15.0, me: 2.35, km: 88, birim: 'torba40' },
+    { key: 'yas_pancar',     grup: 'Tahıllar & Enerji',    ad: 'Yaş Pancar Posası',       tip: 'kaba',  hp: 9.0,  me: 2.55, km: 22, birim: 'ton' },
+    { key: 'kuru_pancar',    grup: 'Tahıllar & Enerji',    ad: 'Kuru Pancar Posası',      tip: 'kesif', hp: 9.0,  me: 2.65, km: 90, birim: 'kg' },
+    { key: 'melas',          grup: 'Tahıllar & Enerji',    ad: 'Şeker Pancarı Melası',    tip: 'kesif', hp: 6.5,  me: 2.75, km: 75, birim: 'kg' },
+
+    // Protein & Küspeler
+    { key: 'soya_kuspesi',   grup: 'Protein & Küspeler',   ad: 'Soya Küspesi (%44)',      tip: 'kesif', hp: 44.0, me: 2.80, km: 89, birim: 'kg' },
+    { key: 'atk_28',         grup: 'Protein & Küspeler',   ad: 'Ayçiçeği Küspesi (%28)',  tip: 'kesif', hp: 28.0, me: 2.25, km: 90, birim: 'kg' },
+    { key: 'atk_36',         grup: 'Protein & Küspeler',   ad: 'Ayçiçeği Küspesi (%36)',  tip: 'kesif', hp: 36.0, me: 2.45, km: 90, birim: 'kg' },
+    { key: 'ptk',            grup: 'Protein & Küspeler',   ad: 'Pamuk Tohumu Küspesi',    tip: 'kesif', hp: 32.0, me: 2.35, km: 90, birim: 'kg' },
+    { key: 'kanola',         grup: 'Protein & Küspeler',   ad: 'Kanola Küspesi',          tip: 'kesif', hp: 35.0, me: 2.55, km: 90, birim: 'kg' },
+    { key: 'ddgs',           grup: 'Protein & Küspeler',   ad: 'Mısır DDGS',              tip: 'kesif', hp: 27.0, me: 2.85, km: 89, birim: 'kg' },
+
+    // Fabrika Besi Yemleri
+    { key: 'besi_16',        grup: 'Fabrika Besi Yemleri', ad: 'Besi Başlangıç Yemi (%16)',  tip: 'kesif', hp: 16.0, me: 2.65, km: 88, birim: 'torba50' },
+    { key: 'besi_15',        grup: 'Fabrika Besi Yemleri', ad: 'Besi Yemi (%15)',            tip: 'kesif', hp: 15.0, me: 2.70, km: 88, birim: 'torba50' },
+    { key: 'besi_14',        grup: 'Fabrika Besi Yemleri', ad: 'Besi Geliştirme Yemi (%14)', tip: 'kesif', hp: 14.0, me: 2.70, km: 88, birim: 'torba50' },
+    { key: 'besi_12',        grup: 'Fabrika Besi Yemleri', ad: 'Besi Bitirme Yemi (%12)',    tip: 'kesif', hp: 12.0, me: 2.80, km: 88, birim: 'torba50' },
+
+    // Katkı & Mineraller
+    { key: 'soda',           grup: 'Katkı & Mineraller',   ad: 'Sodyum Bikarbonat (Soda)',   tip: 'katki', hp: 0.0,  me: 0.00, km: 99, birim: 'kg' },
+    { key: 'mermer_tozu',    grup: 'Katkı & Mineraller',   ad: 'Mermer Tozu (Kalsiyum)',     tip: 'katki', hp: 0.0,  me: 0.00, km: 99, birim: 'kg' },
+    { key: 'tuz',            grup: 'Katkı & Mineraller',   ad: 'Tuz / Mineral',              tip: 'katki', hp: 0.0,  me: 0.00, km: 99, birim: 'kg' },
+    { key: 'premiks',        grup: 'Katkı & Mineraller',   ad: 'Vitamin-Mineral Premiks',    tip: 'katki', hp: 0.0,  me: 0.00, km: 98, birim: 'kg' },
+    { key: 'maya',           grup: 'Katkı & Mineraller',   ad: 'Canlı Maya / Toksin Bağl.',  tip: 'katki', hp: 0.0,  me: 0.00, km: 96, birim: 'kg' }
+];
+
+let aktifYemModalMod = 'liste';
+
+function yemKutuphanesiniDoldur() {
+    let sel = document.getElementById('yemModal_kutuphane');
+    if (!sel) return;
+    sel.innerHTML = '<option value="">— Bir yem seçiniz —</option>';
+    let gruplar = {};
+    HAZIR_YEM_KUTUPHANESI.forEach(y => {
+        if (!gruplar[y.grup]) gruplar[y.grup] = [];
+        gruplar[y.grup].push(y);
+    });
+    Object.keys(gruplar).forEach(grupAdi => {
+        let og = document.createElement('optgroup');
+        og.label = grupAdi;
+        gruplar[grupAdi].forEach(y => {
+            let opt = document.createElement('option');
+            opt.value = y.key;
+            opt.text = y.ad;
+            og.appendChild(opt);
+        });
+        sel.appendChild(og);
+    });
+}
+
+function yemModDegistir(mod) {
+    aktifYemModalMod = mod;
+    document.getElementById('yemModBtn_liste').classList.toggle('aktif', mod === 'liste');
+    document.getElementById('yemModBtn_manuel').classList.toggle('aktif', mod === 'manuel');
+    document.getElementById('yemModal_listeAlani').style.display = (mod === 'liste') ? 'block' : 'none';
+    document.getElementById('yemModal_manuelAlani').style.display = (mod === 'manuel') ? 'block' : 'none';
+
+    if (mod === 'manuel') {
+        yemTipVarsayilanDoldur();
+    } else {
+        yemKutuphaneSecildi();
+    }
+}
+
+function yemKutuphaneSecildi() {
+    let key = document.getElementById('yemModal_kutuphane').value;
+    let ozetDiv = document.getElementById('yemModal_ozetBilgi');
+    let secilen = HAZIR_YEM_KUTUPHANESI.find(y => y.key === key);
+    if (!secilen) {
+        if (ozetDiv) ozetDiv.style.display = 'none';
+        return;
+    }
+    document.getElementById('yemModal_ad').value = secilen.ad;
+    document.getElementById('yemModal_tip').value = secilen.tip;
+    document.getElementById('yemModal_hp').value = secilen.hp;
+    document.getElementById('yemModal_me').value = secilen.me;
+    document.getElementById('yemModal_km').value = secilen.km;
+    document.getElementById('yemModal_birim').value = secilen.birim || 'kg';
+
+    let tipAd = secilen.tip === 'kaba' ? 'Kaba Yem' : (secilen.tip === 'katki' ? 'Katkı / Mineral' : 'Kesif Yem');
+    if (ozetDiv) {
+        ozetDiv.innerText = `Otomatik Değerler: ${tipAd} · HP %${secilen.hp} · ME ${secilen.me} · Kuru Madde %${secilen.km}`;
+        ozetDiv.style.display = 'block';
+    }
+    yemKgFiyatOnizle();
+}
+
+function yemTipVarsayilanDoldur() {
+    let tip = document.getElementById('yemModal_tip').value;
+    if (tip === 'kaba') {
+        document.getElementById('yemModal_hp').value = '7.0';
+        document.getElementById('yemModal_me').value = '1.80';
+        document.getElementById('yemModal_km').value = '88';
+    } else if (tip === 'katki') {
+        document.getElementById('yemModal_hp').value = '0';
+        document.getElementById('yemModal_me').value = '0';
+        document.getElementById('yemModal_km').value = '98';
+    } else {
+        document.getElementById('yemModal_hp').value = '13.0';
+        document.getElementById('yemModal_me').value = '2.75';
+        document.getElementById('yemModal_km').value = '88';
+    }
+}
+
+function yemModalKgFiyatHesapla() {
+    let fiyat = parseFloat(document.getElementById('yemModal_fiyat').value) || 0;
+    let birim = document.getElementById('yemModal_birim').value;
+    if (birim === 'torba50') return fiyat / 50;
+    if (birim === 'torba40') return fiyat / 40;
+    if (birim === 'ton') return fiyat / 1000;
+    return fiyat;
+}
+
+function yemKgFiyatOnizle() {
+    let el = document.getElementById('yemModal_kgOnizleme');
+    if (!el) return;
+    let fiyat = parseFloat(document.getElementById('yemModal_fiyat').value) || 0;
+    let birim = document.getElementById('yemModal_birim').value;
+    if (fiyat > 0 && birim !== 'kg') {
+        let kgFiyat = yemModalKgFiyatHesapla();
+        el.innerHTML = `Hesaplanan kg fiyatı: <strong style="color:var(--brand);">${kgFiyat.toFixed(2)} TL/kg</strong>`;
+    } else {
+        el.innerHTML = '';
+    }
+}
+
 function yeniYemModalAc() {
+    yemKutuphanesiniDoldur();
+    document.getElementById('yemModal_kutuphane').value = '';
     document.getElementById('yemModal_ad').value = '';
     document.getElementById('yemModal_fiyat').value = '';
+    document.getElementById('yemModal_birim').value = 'kg';
     document.getElementById('yemModal_tip').value = 'kesif';
-    document.getElementById('yemModal_hp').value = '10';
-    document.getElementById('yemModal_me').value = '2.5';
-    document.getElementById('yemModal_km').value = '88';
+    document.getElementById('yemModal_ozetBilgi').style.display = 'none';
+    document.getElementById('yemModal_kgOnizleme').innerHTML = '';
+    document.getElementById('yemModal_gelismis').open = false;
+    yemModDegistir('liste');
     document.getElementById('yemModal').style.display = 'flex';
 }
 
 function yeniYemKaydet() {
-    let ad = document.getElementById('yemModal_ad').value.trim();
+    let ad = '';
+    if (aktifYemModalMod === 'liste') {
+        let key = document.getElementById('yemModal_kutuphane').value;
+        let secilen = HAZIR_YEM_KUTUPHANESI.find(y => y.key === key);
+        if (!secilen) { alert("Lütfen listeden bir yem seçin veya 'Manuel Ekle' sekmesine geçin."); return; }
+        ad = secilen.ad;
+    } else {
+        ad = document.getElementById('yemModal_ad').value.trim();
+        if (!ad) { alert("Lütfen yem adını giriniz."); return; }
+    }
+
     let tip = document.getElementById('yemModal_tip').value;
-    let fiyat = parseFloat(document.getElementById('yemModal_fiyat').value) || 0;
+    let fiyatKg = parseFloat(yemModalKgFiyatHesapla().toFixed(2));
     let hp = parseFloat(document.getElementById('yemModal_hp').value) || 0;
     let me = parseFloat(document.getElementById('yemModal_me').value) || 0;
     let km = parseFloat(document.getElementById('yemModal_km').value) || 88;
-    if (!ad) { alert("Lütfen yem adını giriniz."); return; }
 
     let yeniId = 'yem_' + Date.now();
-    yemListesi.push({ id: yeniId, ad, tip, fiyat, hp, me, km, sabit: false });
+    yemListesi.push({ id: yeniId, ad: ad.slice(0, 60), tip, fiyat: fiyatKg, hp, me, km, sabit: false });
     localStorage.setItem(APP_PREFIX + 'dinamikYemler', JSON.stringify(yemListesi));
     document.getElementById('yemModal').style.display = 'none';
 
