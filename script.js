@@ -1,5 +1,5 @@
 // ═══════════════════════════════════════════════════════════════════════════
-// YILDIZ ÇİFTLİK YÖNETİM SİSTEMİ — v7
+// YILDIZ ÇİFTLİK YÖNETİM SİSTEMİ — v8
 // Hayvan Başı Dinamik Rasyon · Gerçek Kümülatif Yem Gideri · Tartım & FCR
 // İlaç Arınma Kilidi · Cari Takip · Offline SVG Grafikler · WhatsApp & PDF
 // ═══════════════════════════════════════════════════════════════════════════
@@ -179,11 +179,11 @@ function bulutaYedekleZamanla() {
 }
 
 function verileriBulutaYedekle() {
-    if (!uygulamaYuklendiMi) return;
-    if (!mevcutKullanici || mevcutKullanici.uid === "test_kullanici_123") return;
+    if (!uygulamaYuklendiMi) return Promise.resolve();
+    if (!mevcutKullanici || mevcutKullanici.uid === "test_kullanici_123") return Promise.resolve();
     if (!navigator.onLine) {
         syncDurumGuncelle('local', 'Çevrimdışı (Yerel Kaydedildi)');
-        return;
+        return Promise.resolve();
     }
     const isletmeData = {};
     for (let i = 0; i < localStorage.length; i++) {
@@ -197,7 +197,7 @@ function verileriBulutaYedekle() {
         favoriIsletmeId: localStorage.getItem('favoriIsletmeId') || ''
     };
 
-    Promise.all([
+    return Promise.all([
         database.ref('users/' + mevcutKullanici.uid + '/isletmeler/' + aktifIsletmeId).set(isletmeData),
         database.ref('users/' + mevcutKullanici.uid + '/meta').set(metaData),
         database.ref('users/' + mevcutKullanici.uid + '/_sonIsletme').set(aktifIsletmeId)
@@ -1043,8 +1043,15 @@ function gecmisYemTahminiDoldur(pId) {
 }
 
 function patokSil(silId) {
-    if (patokSayisi <= 1 || silId === 1) { alert("Sistemde en az 1 patok kalmalıdır ve Patok 1 silinemez!"); return; }
-    if (!confirm(silId + " numaralı patoku silmek istediğinize emin misiniz?")) return;
+    if (patokSayisi <= 1) {
+        alert("Sistemde en az 1 patok kalmalıdır!");
+        return;
+    }
+    if (!confirm("Patok " + silId + " silinecek ve sonraki patokların numaraları otomatik olarak yeniden sıralanacak. Emin misiniz?")) return;
+
+    // Kaydırılmadan önce ekrandaki güncel değerleri localStorage'a yaz
+    tumAlanlarıKaydet();
+    clearTimeout(bulutZamanlayici);
 
     for (let i = silId; i < patokSayisi; i++) {
         let sonrakiId = i + 1;
@@ -1057,21 +1064,28 @@ function patokSil(silId) {
             let val = localStorage.getItem(APP_PREFIX + 'p' + sonrakiId + '_hb_' + y.id);
             if (val !== null) localStorage.setItem(APP_PREFIX + 'p' + i + '_hb_' + y.id, val);
             else localStorage.removeItem(APP_PREFIX + 'p' + i + '_hb_' + y.id);
+            localStorage.removeItem(APP_PREFIX + 'p' + i + '_' + y.id);
         });
         let tVal = localStorage.getItem(APP_PREFIX + 'tartim_p' + sonrakiId);
         if (tVal !== null) localStorage.setItem(APP_PREFIX + 'tartim_p' + i, tVal);
         else localStorage.removeItem(APP_PREFIX + 'tartim_p' + i);
+
         let kVal = localStorage.getItem(APP_PREFIX + 'kupeler_p' + sonrakiId);
         if (kVal !== null) localStorage.setItem(APP_PREFIX + 'kupeler_p' + i, kVal);
         else localStorage.removeItem(APP_PREFIX + 'kupeler_p' + i);
     }
 
+    // Son sıradaki boşalan anahtarları temizle
     PATOK_TEMEL_ALANLARI.forEach(alan => localStorage.removeItem(APP_PREFIX + 'p' + patokSayisi + '_' + alan));
-    yemListesi.forEach(y => localStorage.removeItem(APP_PREFIX + 'p' + patokSayisi + '_hb_' + y.id));
+    yemListesi.forEach(y => {
+        localStorage.removeItem(APP_PREFIX + 'p' + patokSayisi + '_hb_' + y.id);
+        localStorage.removeItem(APP_PREFIX + 'p' + patokSayisi + '_' + y.id);
+    });
     localStorage.removeItem(APP_PREFIX + 'tartim_p' + patokSayisi);
     localStorage.removeItem(APP_PREFIX + 'kupeler_p' + patokSayisi);
 
-    let saglikKayitlari = JSON.parse(localStorage.getItem(APP_PREFIX + 'saglik')) || [];
+    // Sağlık kayıtlarındaki patok numaralarını yeni sıraya göre kaydır
+    let saglikKayitlari = guvenliJsonParse(localStorage.getItem(APP_PREFIX + 'saglik'), []);
     let yeniSaglik = [];
     saglikKayitlari.forEach(k => {
         let pNo = parseInt(k.patok);
@@ -1084,9 +1098,14 @@ function patokSil(silId) {
 
     patokSayisi--;
     localStorage.setItem(APP_PREFIX + 'patokSayisi', patokSayisi);
-    verileriBulutaYedekle();
-    alert("Patok silindi!");
-    location.reload();
+
+    // Buluta yazılmasını bekleyip (maks. 2 sn) sayfayı yenile
+    promiseTimeout(verileriBulutaYedekle(), 2000)
+        .catch(() => {})
+        .finally(() => {
+            alert("Patok " + silId + " silindi ve patok sıralaması güncellendi.");
+            location.reload();
+        });
 }
 
 // ─── İLAÇ ARINMA SÜRESİ KONTROLÜ ────────────────────────────────────────────
