@@ -64,3 +64,11 @@ Patok yem girişleri günlük toplam kg olarak saklanır. Eski kg/baş kayıtlar
 - V16 patok toplamı ve V17 torba/kg stok sistemi korunmuştur. Firebase kuralları değiştirilmedi.
 - Test: `node --check script.js`, `node --check sw.js`, `node tests/stock.test.cjs`, `node tests/live-sync.test.cjs`. Canlı eşitleme testi Firebase davranışını taklit eden yerel iki istemciyle yapılır; gerçek Firebase hesabında, telefonda veya GitHub Pages üzerinde doğrulanmamıştır.
 - Kurulum: her cihazda JSON yedeği alıp tüm cihazları aynı sürüme yükseltin. Aynı Firebase hesabı ve aynı işletmeyi kullanın. Bir test kaydını cihaz A'da değiştirin ve cihaz B'de otomatik güncellemeyi kontrol edin; sonra tersini deneyin. Yetki hatası görülürse Firebase Realtime Database Rules ekranını kontrol edin; kuralları herkese açık yapmayın.
+
+## V20 — Gider geçmişi
+- Üstteki Kesim Net Kâr kartı kaldırıldı; Kesim & Geçmiş modülü korunur.
+- Gider Geçmişi sekmesi mevcut `yemMaliyetGecmisi`, `gercekYemDefteri` ve `giderler` kayıtlarını değişiklik yapmadan okur. Otomatik dönem kayıtları günlük satırlara dağıtılır (başlangıç dahil, bitiş hariç). Tarih, patok ve kategori filtreleri; günlük/haftalık/aylık/yıllık grafik, yem fiyat ve miktar detayları, filtreli CSV vardır.
+- Manuel giderler düzenlenebilir; isteğe bağlı patok numarası yalnızca rapor etiketidir, genel gider dağıtımını değiştirmez. Yem Alımı kategorisi, rasyon maliyetine ikinci kez eklenmemesi için genel gider payı hesabından çıkarıldı; harcama listesinde korunur. Eski kayıtları doğru kategoriye ayırın.
+- Ölçülmüş tüketim, tahmini tüketim ve nakit harcama ayrı toplamlar olarak gösterilir. Otomatik geçmiş, uygulama açılışında önceki dönem üzerinden oluşan tahmini kayıtlardır; kapalı kaldığı günler son rasyon/fiyatla hesaplanabilir. Kayıt olmayan dönemler doldurulmaz. Patok numarası kayıt sırasındaki numaradır; numara sonradan yeniden kullanılabilir.
+- Stok alış partisi / ağırlıklı ortalama maliyet muhasebesi bu sürümde yoktur. Gerçek tüketim kaydı mevcut mod üzerinden yapılır. Firebase eşitleme altyapısı değiştirilmedi; tüm cihazları V20'ye yükseltin, önce JSON yedek alın.
+- Testler: `node --check script.js`, `node --check sw.js`, `node tests/history.test.cjs`, `node tests/stock.test.cjs`, `node tests/ration-summary.test.cjs`, `node tests/live-sync.test.cjs`. Canlı Firebase test edilmedi.

@@ -1,5 +1,5 @@
 // ═══════════════════════════════════════════════════════════════════════════
-// YILDIZ ÇİFTLİK YÖNETİM SİSTEMİ — v19 saman hariç tüketim (v18 canlı eşitleme korunur)
+// YILDIZ ÇİFTLİK YÖNETİM SİSTEMİ — v20 gider geçmişi (v18 canlı eşitleme korunur)
 // Patok Toplamı Dinamik Rasyon · Tahmini Kümülatif Yem Gideri · Tartım & FCR
 // İlaç Arınma Kilidi · Cari Takip · Offline SVG Grafikler · WhatsApp & PDF
 // ═══════════════════════════════════════════════════════════════════════════
@@ -1069,7 +1069,7 @@ function yedekAl() {
     a.click();
 }
 
-const JSON_DIZI_ANAHTAR_SONEKLERI = ['dinamikYemler', 'rasyonSablonlari', 'saglik', 'inekler', 'tohumlama', 'giderler', 'cariler', 'sutSatis', 'kesimler', 'zayiatlar', 'yemMaliyetGecmisi'];
+const JSON_DIZI_ANAHTAR_SONEKLERI = ['dinamikYemler', 'rasyonSablonlari', 'saglik', 'inekler', 'tohumlama', 'giderler', 'cariler', 'sutSatis', 'kesimler', 'zayiatlar', 'yemMaliyetGecmisi', 'gercekYemDefteri'];
 
 function yedekVerisiniDogrula(veri, esnekMod = false) {
     if (!veri || typeof veri !== 'object' || Array.isArray(veri)) {
@@ -1191,6 +1191,7 @@ function sekmeDegistir(sekmeId, btnElement) {
     btnElement.classList.add('aktif');
     if (sekmeId === 'stokSekmesi') {stokGoster(); v132FeedRender();}
     if (sekmeId === 'grafikSekmesi') grafikleriCiz();
+    if (sekmeId === 'giderGecmisSekmesi') v20GecmisAc();
 }
 
 function sekmeDegistirDamizlik(sekmeId, btnElement) {
@@ -1217,7 +1218,7 @@ document.addEventListener('input', function(e) {
     if (e.target.closest && e.target.closest('#auth-ekrani')) return;
     if (e.target.tagName.toLowerCase() === 'input' || e.target.tagName.toLowerCase() === 'select') {
         let id = e.target.id || '';
-        if (id.startsWith('auth-')) return;
+        if (id.startsWith('auth-') || id.startsWith('v20') || id.startsWith('gider')) return;
         if (!ATLANACAK_ALANLAR.includes(id) && !id.startsWith('kesimModal') && !id.startsWith('hareketModal') && !id.startsWith('yemModal') && !id.startsWith('tartim_') && !id.startsWith('yemFiyat_') && !id.startsWith('stok_') && !id.startsWith('kupe_') && !id.startsWith('sablon_') && !id.startsWith('isletmeForm_')) {
             hesapla();
             damizlikRasyonHesapla();
@@ -1842,7 +1843,7 @@ function hesapla() {
     }
 
     let ciftlikGiderler = JSON.parse(localStorage.getItem(APP_PREFIX + 'giderler')) || [];
-    let toplamCiftlikGider = ciftlikGiderler.reduce((acc, g) => acc + (parseFloat(g.tutar) || 0), 0);
+    let toplamCiftlikGider = ciftlikGiderler.filter(g => g.kategori !== "Yem Alımı").reduce((acc, g) => acc + (parseFloat(g.tutar) || 0), 0);
     let hbGenelGiderPayi = (genelGiderDahil && toplamAktifHayvan > 0) ? (toplamCiftlikGider / toplamAktifHayvan) : 0;
 
     let genelGider = 0;
@@ -2424,18 +2425,24 @@ function saglikSil(id) {
 }
 
 // ─── GİDERLER & CARİ TAKİBİ ─────────────────────────────────────────────────
+let v20GiderDuzenlenen = null;
 function giderEkle() {
     let tarih = document.getElementById('giderTarih').value;
     let kategori = document.getElementById('giderKategori').value;
     let aciklama = document.getElementById('giderAciklama').value.trim();
     let tutar = parseFloat(document.getElementById('giderTutar').value);
-    if (!tarih || !aciklama || isNaN(tutar) || tutar <= 0) { alert("Lütfen Tarih, Açıklama ve geçerli bir Tutar giriniz!"); return; }
-
+    const patokRaw=document.getElementById('giderPatok').value;
+    const patok=patokRaw === '' ? null : Number(patokRaw);
+    if (!v20TarihGecerli(tarih) || !aciklama || !Number.isFinite(tutar) || tutar <= 0 || (patok!==null && (!Number.isSafeInteger(patok) || patok<=0))) { alert("Lütfen geçerli tarih, açıklama, tutar ve varsa patok numarası giriniz!"); return; }
     let giderler = JSON.parse(localStorage.getItem(APP_PREFIX + 'giderler')) || [];
-    giderler.push({ id: Date.now(), tarih, kategori, aciklama, tutar });
+    const yeni={id: v20GiderDuzenlenen ?? Date.now(), tarih, kategori, aciklama, tutar, patok};
+    if(v20GiderDuzenlenen!==null){
+        const index=giderler.findIndex(g=>g.id===v20GiderDuzenlenen);
+        if(index<0){alert('Düzenlenen kayıt artık bulunmuyor.');v20GiderFormSifirla();return;}
+        giderler[index]={...giderler[index],...yeni};
+    }else giderler.push(yeni);
     localStorage.setItem(APP_PREFIX + 'giderler', JSON.stringify(giderler));
-    document.getElementById('giderAciklama').value = '';
-    document.getElementById('giderTutar').value = '';
+    v20GiderFormSifirla();
     giderListele();
     hesapla();
     bulutaYedekleZamanla();
@@ -2450,14 +2457,15 @@ function giderListele() {
     giderler.sort((a, b) => new Date(b.tarih) - new Date(a.tarih));
     let toplamGider = 0;
     let tablo = document.createElement('table'); tablo.className = 'saglik-tablo'; tablo.style.minWidth = '500px';
-    tablo.innerHTML = `<tr><th>Tarih</th><th>Kategori</th><th>Açıklama</th><th>Tutar</th><th>İşlem</th></tr>`;
+    tablo.innerHTML = `<tr><th>Tarih</th><th>Kategori</th><th>Patok</th><th>Açıklama</th><th>Tutar</th><th>İşlem</th></tr>`;
     giderler.forEach(g => {
-        toplamGider += g.tutar;
+        toplamGider += Number(g.tutar)||0;
         let tr = document.createElement('tr');
-        tr.innerHTML = `<td>${new Date(g.tarih).toLocaleDateString('tr-TR')}</td><td><strong>${escapeHTML(g.kategori)}</strong></td><td>${escapeHTML(g.aciklama)}</td><td style="color:var(--red); font-weight:700;">${g.tutar.toLocaleString('tr-TR')} ₺</td><td></td>`;
+        tr.innerHTML = `<td>${new Date(g.tarih).toLocaleDateString('tr-TR')}</td><td><strong>${escapeHTML(g.kategori)}</strong></td><td>${g.patok ? escapeHTML(g.patok) : "Genel"}</td><td>${escapeHTML(g.aciklama)}</td><td style="color:var(--red); font-weight:700;">${(Number(g.tutar)||0).toLocaleString('tr-TR')} ₺</td><td></td>`;
         let silBtn = document.createElement('button'); silBtn.type = 'button'; silBtn.className = 'btn-kucuk-sil'; silBtn.textContent = 'Sil';
         silBtn.addEventListener('click', () => giderSil(g.id));
-        tr.querySelector('td:last-child').appendChild(silBtn); tablo.appendChild(tr);
+        const editBtn=document.createElement('button');editBtn.type='button';editBtn.className='btn-pill';editBtn.textContent='Düzenle';editBtn.addEventListener('click',()=>v20GiderDuzenle(g.id));
+        tr.querySelector('td:last-child').append(editBtn,silBtn); tablo.appendChild(tr);
     });
     listeAlan.innerHTML = ''; listeAlan.appendChild(tablo);
     ozetAlan.innerHTML = `<strong>Çiftlik Toplam Gideri:</strong> <span style="color:var(--red); font-size:18px; font-weight:800;">${toplamGider.toLocaleString('tr-TR')} ₺</span>`;
@@ -2468,6 +2476,7 @@ function giderSil(id) {
     if (!confirm("Bu gider kalemini silmek istediğinize emin misiniz?")) return;
     let giderler = JSON.parse(localStorage.getItem(APP_PREFIX + 'giderler')) || [];
     giderler = giderler.filter(g => g.id !== id);
+    if(v20GiderDuzenlenen===id)v20GiderFormSifirla();
     localStorage.setItem(APP_PREFIX + 'giderler', JSON.stringify(giderler));
     giderListele();
     hesapla();
@@ -3827,10 +3836,11 @@ function giderleriCsvIndir() {
     let satirlar = giderler.map(g => [
         g.tarih ? new Date(g.tarih).toLocaleDateString('tr-TR') : '-',
         g.kategori || '-',
+        g.patok || 'Genel',
         g.aciklama || '-',
         String(g.tutar || 0).replace('.', ',')
     ]);
-    csvIndir('yildiz_giderler', ['Tarih', 'Kategori', 'Açıklama', 'Tutar (TL)'], satirlar);
+    csvIndir('yildiz_giderler', ['Tarih', 'Kategori', 'Patok', 'Açıklama', 'Tutar (TL)'], satirlar);
 }
 
 function carileriCsvIndir() {
@@ -3924,3 +3934,120 @@ function v132FeedSave(){
 
 function v14CloseDay(){const p=Number(document.getElementById('v132Patok').value),date=new Date().toLocaleDateString('sv-SE');const key=APP_PREFIX+'fcrKapali_p'+p;const rows=guvenliJsonParse(localStorage.getItem(APP_PREFIX+'gercekYemDefteri'),[]);if(!rows.some(r=>r.patok===p&&r.tarih===date))return alert('Önce tüketim girin.');if(!confirm('Bugünkü tüm gerçek tüketimler (yem artıkları düşülmüş) kaydedildi mi? Patok hayvan grubu değişmediyse günü kapatın.'))return;localStorage.setItem(key,JSON.stringify([...new Set([...guvenliJsonParse(localStorage.getItem(key),[]),date])]));bulutaYedekleZamanla();tartimListele(p);alert('Gün kapatıldı.');}
 function v14Movement(p){const key=APP_PREFIX+'fcrHareket_p'+p;localStorage.setItem(key,JSON.stringify([...guvenliJsonParse(localStorage.getItem(key),[]),new Date().toLocaleDateString('sv-SE')]));}
+
+// V20 — Read-only history report. Existing dated records are never rewritten.
+function v20TarihGecerli(s){
+    if(typeof s!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(s))return false;
+    const n=Date.parse(s+'T00:00:00Z');return Number.isFinite(n)&&new Date(n).toISOString().slice(0,10)===s;
+}
+function v20GunNo(s){return v20TarihGecerli(s)?Date.parse(s+'T00:00:00Z')/86400000:NaN;}
+function v20GunStr(n){return new Date(n*86400000).toISOString().slice(0,10);}
+function v20YerelTarih(d){
+    if(!(d instanceof Date)||!Number.isFinite(d.getTime()))return '';
+    return `${String(d.getFullYear()).padStart(4,'0')}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+}
+function v20PatokNo(v){const n=Number(v);return Number.isSafeInteger(n)&&n>0?String(n):'';}
+function v20Sayi(v){const n=Number(v);return Number.isFinite(n)&&n>=0?n:0;}
+function v20GecmisKayitlari(otomatik,gercek,manuel,bas='',bit=''){
+    const rows=[];let invalid=0;const lo=bas?v20GunNo(bas):-Infinity,hi=bit?v20GunNo(bit):Infinity;
+    const list=x=>Array.isArray(x)?x:[];
+    for(const r of list(otomatik)){
+        if(!r||!Number.isFinite(Number(r.baslangic))||!Number.isFinite(Number(r.bitis))){invalid++;continue;}
+        const start=v20GunNo(v20YerelTarih(new Date(Number(r.baslangic))));
+        const end=v20GunNo(v20YerelTarih(new Date(Number(r.bitis))));
+        const days=Number(r.gun), count=v20Sayi(r.adet), hb=Number(r.gunlukHbMaliyet);
+        if(!Number.isSafeInteger(days)||days<=0||days>36600||!Number.isFinite(start)||!Number.isFinite(end)||end-start!==days||!Number.isFinite(hb)||hb<0||!count){invalid++;continue;}
+        const patok=v20PatokNo(r.patok);if(!patok){invalid++;continue;}
+        const yemler=list(r.yemler).filter(y=>y&&typeof y==='object').map(y=>({ad:String(y.ad||y.id||'Yem'),kg:v20Sayi(y.kgBas)*count,fiyat:v20Sayi(y.fiyat)}));
+        for(let d=Math.max(start,lo);d<=Math.min(end-1,hi);d++)rows.push({tarih:v20GunStr(d),patok,kategori:'Otomatik tahmini yem',tur:'tahmin',adet:count,hb,tutar:hb*count,kg:yemler.length?yemler.reduce((a,y)=>a+y.kg,0):null,detay:yemler,aciklama:days>1?`${days} günlük toplu tahmin`:'Günlük rasyon tahmini'});
+    }
+    for(const r of list(gercek)){
+        if(!r||!v20TarihGecerli(r.tarih)||!v20PatokNo(r.patok)||!Number.isFinite(Number(r.tutar))||Number(r.tutar)<0){invalid++;continue;}
+        const d=v20GunNo(r.tarih);if(d<lo||d>hi)continue;
+        const count=v20Sayi(r.adet),tutar=Number(r.tutar),kg=v20Sayi(r.kg);
+        rows.push({tarih:r.tarih,patok:v20PatokNo(r.patok),kategori:'Gerçek yem tüketimi',tur:'gercek',adet:count||null,hb:count?tutar/count:null,tutar,kg,detay:[{ad:String(r.ad||r.yemId||'Yem'),kg,fiyat:v20Sayi(r.fiyat)}],aciklama:String(r.ad||'Ölçülmüş tüketim')});
+    }
+    for(const r of list(manuel)){
+        if(!r||!v20TarihGecerli(r.tarih)||!Number.isFinite(Number(r.tutar))||Number(r.tutar)<0){invalid++;continue;}
+        const d=v20GunNo(r.tarih);if(d<lo||d>hi)continue;
+        rows.push({tarih:r.tarih,patok:v20PatokNo(r.patok),kategori:String(r.kategori||'Diğer'),tur:'manuel',adet:null,hb:null,tutar:Number(r.tutar),kg:null,detay:[],aciklama:String(r.aciklama||'')});
+    }
+    rows.sort((a,b)=>b.tarih.localeCompare(a.tarih)||Number(a.patok)-Number(b.patok));
+    return {rows,invalid};
+}
+function v20Ozet(rows){
+    return rows.reduce((a,r)=>{a[r.tur]+=r.tutar;if(r.tur==='manuel'&&r.kategori==='Yem Alımı')a.yemAlimi+=r.tutar;return a;},{manuel:0,gercek:0,tahmin:0,yemAlimi:0});
+}
+function v20DonemAnahtari(tarih,grup){
+    if(grup==='year')return tarih.slice(0,4);
+    if(grup==='month')return tarih.slice(0,7);
+    if(grup==='week'){const d=v20GunNo(tarih);const monday=d-((d+3)%7+7)%7;return v20GunStr(monday);}
+    return tarih;
+}
+function v20DonemOzet(rows,grup){
+    const m=new Map();for(const r of rows){const k=v20DonemAnahtari(r.tarih,grup);if(!m.has(k))m.set(k,[]);m.get(k).push(r);}
+    return [...m.entries()].sort((a,b)=>a[0].localeCompare(b[0])).map(([donem,rs])=>({donem,...v20Ozet(rs)}));
+}
+function v20GiderFormSifirla(){
+    v20GiderDuzenlenen=null;
+    for(const id of ['giderAciklama','giderTutar','giderPatok'])document.getElementById(id).value='';
+    document.getElementById('giderKaydetBtn').textContent='Gideri Kaydet';
+    document.getElementById('giderIptalBtn').hidden=true;
+}
+function v20GiderDuzenle(id){
+    const r=guvenliJsonParse(localStorage.getItem(APP_PREFIX+'giderler'),[]).find(g=>g.id===id);if(!r)return;
+    v20GiderDuzenlenen=id;
+    const kategori=document.getElementById('giderKategori');
+    if(!Array.from(kategori.options).some(o=>o.value===r.kategori)){const o=document.createElement('option');o.value=r.kategori;o.textContent=r.kategori;kategori.appendChild(o);}
+    for(const [key,value] of Object.entries({giderTarih:r.tarih,giderKategori:r.kategori,giderAciklama:r.aciklama,giderTutar:r.tutar,giderPatok:r.patok??''}))document.getElementById(key).value=value??'';
+    document.getElementById('giderKaydetBtn').textContent='Değişikliği Kaydet';document.getElementById('giderIptalBtn').hidden=false;
+    document.getElementById('giderTarih').scrollIntoView({block:'center',behavior:'smooth'});
+}
+let v20Acildi=false;
+function v20GecmisAc(){if(!v20Acildi){v20Acildi=true;v20Donem(30);}else v20GecmisGoster();}
+function v20Donem(n){
+    const today=v20GunNo(v20YerelTarih(new Date()));
+    document.getElementById('v20Bas').value=n?v20GunStr(today-n+1):'';
+    document.getElementById('v20Bit').value=n?v20GunStr(today):'';
+    v20GecmisGoster();
+}
+function v20HamKayitlar(){return ['yemMaliyetGecmisi','gercekYemDefteri','giderler'].map(k=>{const a=guvenliJsonParse(localStorage.getItem(APP_PREFIX+k),[]);return Array.isArray(a)?a:[];});}
+function v20Secenekler(id,options){
+    const el=document.getElementById(id),prev=el.value;
+    el.replaceChildren();for(const [value,label] of options){const o=document.createElement('option');o.value=value;o.textContent=label;el.appendChild(o);}
+    if(options.some(([v])=>v===prev))el.value=prev;
+}
+function v20FiltreliKayitlar(){
+    const bas=document.getElementById('v20Bas').value,bit=document.getElementById('v20Bit').value;
+    if(bas&&bit&&bas>bit)return {rows:[],invalid:0,hata:'Başlangıç tarihi bitişten sonra olamaz.'};
+    const raw=v20HamKayitlar(), patok=document.getElementById('v20Patok').value,cat=document.getElementById('v20Kategori').value;
+    const result=v20GecmisKayitlari(...raw,bas,bit);
+    result.rows=result.rows.filter(r=>(!patok||(patok==='genel'?!r.patok:r.patok===patok))&&(!cat||r.kategori===cat));return result;
+}
+function v20Para(v){return Number(v).toLocaleString('tr-TR',{minimumFractionDigits:2,maximumFractionDigits:2})+' ₺';}
+function v20Kg(v){return v===null?'—':Number(v).toLocaleString('tr-TR',{maximumFractionDigits:3})+' kg';}
+function v20GecmisGoster(){
+    const raw=v20HamKayitlar(),patoks=new Set(),cats=new Set(['Otomatik tahmini yem','Gerçek yem tüketimi','Yem Alımı']);
+    for(let i=1;i<=patokSayisi;i++)patoks.add(String(i));
+    for(const a of raw)for(const r of a){if(!r)continue;const p=v20PatokNo(r.patok);if(p)patoks.add(p);}
+    for(const r of raw[2])if(r)cats.add(String(r.kategori||'Diğer'));
+    v20Secenekler('v20Patok',[['','Tümü'],['genel','Genel çiftlik gideri'],...[...patoks].sort((a,b)=>Number(a)-Number(b)).map(p=>[p,'Patok '+p])]);
+    v20Secenekler('v20Kategori',[['','Tümü'],...[...cats].map(c=>[c,c])]);
+    const {rows,invalid,hata}=v20FiltreliKayitlar(),total=v20Ozet(rows);
+    document.getElementById('v20GecmisUyari').textContent=hata||`${rows.length} kayıt satırı. ${invalid?invalid+' eksik/geçersiz eski kayıt hesaplamaya alınmadı. ':''}Manuel giderler yem alımını içerir; tüketim maliyetleri ile toplanmaz. Kayıtlar eksikse toplamlar tüm besi dönemini temsil etmez.`;
+    document.getElementById('v20GecmisOzet').innerHTML=[['Manuel gider (harcama)',total.manuel],['Bunun içindeki yem alımı',total.yemAlimi],['Ölçülmüş yem tüketimi',total.gercek],['Tahmini yem tüketimi',total.tahmin]].map(([label,n])=>`<div>${label}<strong>${v20Para(n)}</strong></div>`).join('');
+    const groups=v20DonemOzet(rows,document.getElementById('v20Grup').value), max=groups.reduce((m,g)=>Math.max(m,g.manuel,g.gercek,g.tahmin),1);
+    const types=[['manuel','Harcama','#2563eb'],['gercek','Gerçek yem','#059669'],['tahmin','Tahmini yem','#d97706']];
+    document.getElementById('v20GecmisGrafik').innerHTML=groups.length?groups.map(g=>`<div class="v20-chart-row"><strong>${escapeHTML(g.donem)}</strong><div>${types.map(([k,label,color])=>`<div>${label}: ${v20Para(g[k])}</div><div class="v20-chart-track"><div class="v20-chart-bar" style="width:${g[k]/max*100}%;background:${color}"></div></div>`).join('')}</div></div>`).join(''):'<p class="v20-note">Seçilen dönemde kayıt yok.</p>';
+    const target=document.getElementById('v20GecmisListe');
+    if(!rows.length){target.innerHTML='<p class="v20-note">Seçilen filtrelerde geçmiş gider kaydı bulunamadı.</p>';return;}
+    // Paginate display for large histories; CSV still contains the complete filtered set.
+    const pageSize=200;let limit=pageSize;
+    const draw=()=>{target.innerHTML='<table class="saglik-tablo v20-history-table"><thead><tr><th>Tarih</th><th>Patok / Baş</th><th>Tür / Açıklama</th><th>Kg</th><th>TL/baş</th><th>Toplam TL</th><th>Yem detayı</th></tr></thead><tbody>'+rows.slice(0,limit).map(r=>`<tr><td>${escapeHTML(r.tarih)}</td><td>${r.patok?'Patok '+escapeHTML(r.patok):'Genel'}${r.adet?' / '+r.adet:' '}</td><td><strong>${escapeHTML(r.kategori)}</strong><div class="v20-note">${escapeHTML(r.aciklama)}</div></td><td>${v20Kg(r.kg)}</td><td>${r.hb===null?'—':v20Para(r.hb)}</td><td><strong>${v20Para(r.tutar)}</strong></td><td>${r.detay.length?'<details><summary>Fiyat / miktar</summary>'+r.detay.map(y=>`<div>${escapeHTML(y.ad)}: ${v20Kg(y.kg)} × ${v20Para(y.fiyat)}/kg</div>`).join('')+'</details>':'—'}</td></tr>`).join('')+'</tbody></table><p class="v20-note">'+Math.min(limit,rows.length)+' / '+rows.length+' satır</p>';
+    if(limit<rows.length){const b=document.createElement('button');b.type='button';b.className='btn-pill';b.textContent='Daha fazla göster';b.addEventListener('click',()=>{limit+=pageSize;draw();});target.appendChild(b);}};draw();
+}
+function v20GecmisCsv(){
+    const {rows,hata}=v20FiltreliKayitlar();if(hata||!rows.length){alert(hata||'İndirilecek kayıt bulunmuyor.');return;}
+    const decimal=n=>n===null?'':String(n).replace('.',',');
+    csvIndir('yildiz_gider_gecmisi',['Tarih','Patok','Hayvan sayısı','Kategori','Açıklama','Toplam kg','TL/baş','Tutar TL','Yem fiyatı / miktar detayı'],rows.map(r=>[r.tarih,r.patok||'Genel',r.adet??'',r.kategori,r.aciklama,decimal(r.kg),decimal(r.hb),decimal(r.tutar),r.detay.map(y=>`${y.ad}: ${decimal(y.kg)} kg x ${decimal(y.fiyat)} TL/kg`).join(' | ')]));
+}

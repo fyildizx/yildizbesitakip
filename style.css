@@ -346,7 +346,7 @@ h3 {
 /* ─── KPI ÖZET KARTLARI ─── */
 .kpi-strip {
     display: grid;
-    grid-template-columns: repeat(4, 1fr);
+    grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 10px;
     margin-bottom: 16px;
 }
@@ -1462,3 +1462,19 @@ button:active { transform: scale(0.99); }
 .stok-v17-grid input,.stok-v17-grid select { min-width:0; width:100%; }
 .stok-v17-ozet { color:var(--brand); font-size:12px; font-weight:700; overflow-wrap:anywhere; padding-top:8px; border-top:1px solid var(--border); }
 .stok-v17-toplam { padding:12px; margin-bottom:10px; background:var(--brand-soft); border-radius:var(--radius-md); }
+
+/* V20 maliyet geçmişi */
+.v20-note { font-size: 12px; color: var(--text-muted); line-height: 1.55; margin: 8px 0; }
+.v20-periods { display:flex; flex-wrap:wrap; gap:6px; margin:12px 0; }
+.v20-summary { display:grid; grid-template-columns:repeat(auto-fit,minmax(155px,1fr)); gap:8px; }
+.v20-summary > div { background:var(--surface-soft); border:1px solid var(--border); padding:10px; border-radius:8px; }
+.v20-summary strong { display:block; font-size:18px; margin-top:4px; overflow-wrap:anywhere; }
+.v20-chart-row { display:grid; grid-template-columns:100px minmax(0,1fr); gap:8px; margin:10px 0; align-items:center; font-size:12px; }
+.v20-chart-track { height:8px; border-radius:8px; background:var(--surface-soft); overflow:hidden; margin:3px 0; }
+.v20-chart-bar { height:100%; border-radius:8px; }
+.v20-history-table { min-width:720px; }
+.v20-history-table details { min-width:160px; max-width:320px; font-size:12px; }
+.v20-history-table summary { cursor:pointer; color:var(--blue); }
+@media (max-width:600px) { .kpi-strip .kpi-card:last-child {grid-column:1/-1;} }
+
+#giderIptalBtn[hidden] { display:none !important; }

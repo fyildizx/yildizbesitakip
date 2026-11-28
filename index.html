@@ -6,7 +6,7 @@
     <title>Yıldız Çiftlik Yönetim Sistemi</title>
     <link rel="manifest" href="manifest.json">
     <meta name="theme-color" content="#0f172a">
-    <link rel="stylesheet" href="style.css?v=19">
+    <link rel="stylesheet" href="style.css?v=20">
 </head>
 <body>
 
@@ -85,11 +85,6 @@
                 <div class="kpi-value" id="kpiAylikYem">0 ₺</div>
                 <div class="kpi-sub">30 günlük projeksiyon</div>
             </div>
-            <div class="kpi-card">
-                <div class="kpi-label">Kesim Net Kâr</div>
-                <div class="kpi-value kpi-green" id="kpiKesimKar">0 ₺</div>
-                <div class="kpi-sub" id="kpiKesimAdet">0 baş kesildi</div>
-            </div>
         </div>
 
         <!-- OTOMATİK GÖREV & UYARI MERKEZİ -->
@@ -121,6 +116,7 @@
                 <button type="button" class="sekme-btn" onclick="sekmeDegistir('stokSekmesi', this)">Stok Takibi</button>
                 <button type="button" class="sekme-btn" onclick="sekmeDegistir('saglikSekmesi', this)">Sağlık & Arınma</button>
                 <button type="button" class="sekme-btn" onclick="sekmeDegistir('giderSekmesi', this)">Gider & Cari</button>
+                <button type="button" class="sekme-btn" onclick="sekmeDegistir('giderGecmisSekmesi', this)">Gider Geçmişi</button>
                 <button type="button" class="sekme-btn" onclick="sekmeDegistir('grafikSekmesi', this)">Grafikler</button>
             </div>
 
@@ -138,7 +134,7 @@
                     <div style="padding: 6px 16px 0;">
                         <label class="checkbox-satir" style="margin-top:4px;">
                             <input type="checkbox" id="genelGiderDahilEt">
-                            <span><strong>Genel Giderleri Dahil Et:</strong> Giderler sekmesindeki tutarı aktif hayvan başına maliyete ekle.</span>
+                            <span><strong>Genel Giderleri Dahil Et:</strong> Yem alımı hariç genel giderleri aktif hayvan başına maliyete ekle (yem tüketimi ayrıca hesaplanır).</span>
                         </label>
                     </div>
                     <div id="dinamikYemFiyatAlani" class="fiyat-grid"></div>
@@ -195,13 +191,17 @@
                                 <option value="Veteriner / İlaç">Veteriner / İlaç</option>
                                 <option value="Demirbaş / Ekipman">Demirbaş / Ekipman</option>
                                 <option value="İşçilik">İşçilik</option>
+                                <option value="Nakliye">Nakliye</option>
+                                <option value="Elektrik / Su">Elektrik / Su</option>
                                 <option value="Diğer">Diğer</option>
                             </select>
                         </div>
                         <div class="form-group"><label>Açıklama</label><input type="text" id="giderAciklama" placeholder="Örn: Elektrik faturası"></div>
                         <div class="form-group"><label>Toplam Tutar (TL)</label><input type="number" id="giderTutar"></div>
                     </div>
-                    <button type="button" onclick="giderEkle()" class="btn-amber" style="margin-top: 8px;">Gideri Kaydet</button>
+                    <div class="form-group"><label>İlgili patok (isteğe bağlı, yalnızca raporlama için)</label><input id="giderPatok" type="number" min="1" step="1" placeholder="Boş = genel çiftlik gideri"></div>
+                    <button type="button" id="giderKaydetBtn" onclick="giderEkle()" class="btn-amber" style="margin-top: 8px;">Gideri Kaydet</button>
+                    <button type="button" id="giderIptalBtn" onclick="v20GiderFormSifirla()" class="btn-pill" hidden>Düzenlemeyi iptal et</button>
                 </div>
                 <div id="giderOzetAlani" class="result-box" style="margin-top:14px; display:none;"></div>
                 <div id="giderListesi" style="margin-top: 14px; overflow-x: auto;"></div>
@@ -225,6 +225,27 @@
                 </div>
                 <div id="cariOzetAlani" class="result-box" style="margin-top:14px; display:none;"></div>
                 <div id="cariListesi" style="margin-top: 14px; overflow-x: auto;"></div>
+            </div>
+
+            <div id="giderGecmisSekmesi" class="sekme-icerik">
+                <div class="panel-card">
+                    <h3><span>Gider &amp; Yem Maliyeti Geçmişi</span><button type="button" class="btn-csv" onclick="v20GecmisCsv()">Excel / CSV İndir</button></h3>
+                    <p class="v20-note">Geçmişte kaydedilen fiyatlar kullanılır. Yem alımı (harcama), otomatik tahmini yem maliyeti ve ölçülmüş yem tüketimi ayrı gösterilir; birbirine eklenmez.</p>
+                    <div class="v20-periods" role="group" aria-label="Tarih aralığı">
+                        <button type="button" class="btn-pill" onclick="v20Donem(7)">7 gün</button><button type="button" class="btn-pill" onclick="v20Donem(30)">30 gün</button><button type="button" class="btn-pill" onclick="v20Donem(90)">90 gün</button><button type="button" class="btn-pill" onclick="v20Donem(365)">365 gün</button><button type="button" class="btn-pill" onclick="v20Donem(0)">Tümü</button>
+                    </div>
+                    <div class="dortlu-grup">
+                        <div class="form-group"><label for="v20Bas">Başlangıç (dahil)</label><input type="date" id="v20Bas" onchange="v20GecmisGoster()"></div>
+                        <div class="form-group"><label for="v20Bit">Bitiş (dahil)</label><input type="date" id="v20Bit" onchange="v20GecmisGoster()"></div>
+                        <div class="form-group"><label for="v20Patok">Patok</label><select id="v20Patok" onchange="v20GecmisGoster()"><option value="">Tümü</option></select></div>
+                        <div class="form-group"><label for="v20Kategori">Gider türü</label><select id="v20Kategori" onchange="v20GecmisGoster()"><option value="">Tümü</option></select></div>
+                        <div class="form-group"><label for="v20Grup">Grafik / dönem özeti</label><select id="v20Grup" onchange="v20GecmisGoster()"><option value="day">Günlük</option><option value="week">Haftalık</option><option value="month" selected>Aylık</option><option value="year">Yıllık</option></select></div>
+                    </div>
+                    <div id="v20GecmisUyari" class="v20-note" role="status"></div>
+                    <div id="v20GecmisOzet" class="v20-summary"></div>
+                </div>
+                <div class="panel-card"><h3>Dönemlere göre gider değişimi</h3><div id="v20GecmisGrafik"></div></div>
+                <div class="panel-card"><h3>Geçmiş kayıtlar ve yem fiyatları</h3><p class="v20-note">Otomatik kayıtlar günlük rasyon tahminidir. Uygulamanın kapalı kaldığı dönemler son kullanılan fiyat/rasyon ile hesaplanmış olabilir. Patok numarası kayıt tarihindeki numaradır. Kayıt bulunmayan günler için gider uydurulmaz.</p><div id="v20GecmisListe" style="overflow-x:auto"></div></div>
             </div>
 
             <!-- 5. GRAFİKLER -->
@@ -594,7 +615,7 @@
 
 <script src="offline-store.js"> </script>
 <script src="besi-core.js"></script>
-<script src="script.js?v=19"></script>
+<script src="script.js?v=20"></script>
 
 <script>
   if ('serviceWorker' in navigator) {
