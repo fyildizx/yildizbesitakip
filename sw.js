@@ -1,5 +1,5 @@
-const CACHE_NAME = 'yildiz-ciftlik-v14';
-const CORE = ['index.html','offline-store.js','besi-core.js','script.js?v=14','style.css','manifest.json','logo.png','logo-512.png'];
+const CACHE_NAME = 'yildiz-ciftlik-v15';
+const CORE = ['index.html','offline-store.js','besi-core.js','script.js?v=15','style.css','manifest.json','logo.png','logo-512.png'];
 const SDK = ['app','auth','database'].map(x=>'https://www.gstatic.com/firebasejs/10.8.0/firebase-'+x+'-compat.js');
 self.addEventListener('install', e=>e.waitUntil((async()=>{const c=await caches.open(CACHE_NAME); await c.addAll(CORE); await Promise.all(SDK.map(u=>c.add(u))); await self.skipWaiting();})()));
 self.addEventListener('activate',e=>e.waitUntil((async()=>{for(const k of await caches.keys()) if(k.startsWith('yildiz-ciftlik-')&&k!==CACHE_NAME) await caches.delete(k); await self.clients.claim();})()));

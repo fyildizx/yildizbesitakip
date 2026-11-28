@@ -31,3 +31,9 @@ Her açılışta ve bağlantı dönüşünde bulut kontrolü; dakikada bir tekra
 - Kesimde küpeler arşivlenir. IndexedDB kurtarma kopyasında senkronizasyon tabanı da saklanır.
 - Tam IndexedDB geçişi, kayıt bazlı bulut eşitleme, bireysel hayvan modeli ve SDK yerelleştirme tamamlanmadı. CDN erişimi bu ortamda başarısız. Canlı Firebase ve telefon testi yapılmadı.
 - Test: node tests/sync.test.cjs ve node tests/fcr.test.cjs.
+
+## V15 eşitleme güncellemesi
+- Bağımsız işletmeler ve meta anahtarları üç yönlü birleştirilir.
+- Aynı işletmede çözülemeyen değişikliklerde bulut sürümü esas alınır; iki sürüm IndexedDB ve Firebase `_syncRecovery` altında arşivlenir. Bulut sürümü yoksa yerel sürüm korunur. Durum yazısına dokunarak bulut arşivi indirilebilir. Arşiv otomatik geri yüklenmez.
+- Başarısız eşitleme 15 saniye sonra yeniden denenir; eşzamanlı çağrılar tek işlemde toplanır.
+- Canlı Firebase hesabında uçtan uca test yapılmamıştır. Güncellemeden önce JSON yedeği alın.

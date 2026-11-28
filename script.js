@@ -1,5 +1,5 @@
 // ═══════════════════════════════════════════════════════════════════════════
-// YILDIZ ÇİFTLİK YÖNETİM SİSTEMİ — v14 pilot
+// YILDIZ ÇİFTLİK YÖNETİM SİSTEMİ — v15 sync
 // Hayvan Başı Dinamik Rasyon · Tahmini Kümülatif Yem Gideri · Tartım & FCR
 // İlaç Arınma Kilidi · Cari Takip · Offline SVG Grafikler · WhatsApp & PDF
 // ═══════════════════════════════════════════════════════════════════════════
@@ -181,7 +181,7 @@ function bulutaYedekleZamanla() {
     syncDurumGuncelle('syncing', 'Kaydediliyor...');
     clearTimeout(bulutZamanlayici);
     bulutZamanlayici = setTimeout(() => {
-        verileriBulutaYedekle();
+        verileriBulutaYedekle().catch(()=>{});
     }, 1800);
 }
 
@@ -210,12 +210,17 @@ function v131Download(data, name) {
 }
 function v131ConflictShow(uid, remote) {
     v131Conflict={uid,remote};
-    syncDurumGuncelle('error','Çakışma — kurtarma için dokunun');
+    syncDurumGuncelle('local','Kayıtlar korunuyor · eşitleme bekliyor');
 }
-function v131Recover() {
-    if (!v131Conflict || v131Conflict.uid!==mevcutKullanici?.uid) return alert('Çakışma kaydı yok.');
-    v131Download({yerel:v13Local(),bulut:v131Conflict.remote},'yildiz-cakisma-'+Date.now()+'.json');
-    alert('İki veri kopyası indirildi. Kayıtları karşılaştırmadan hiçbirini silmeyin. Otomatik üzerine yazma yapılmadı.');
+async function v131Recover() {
+    const uid=mevcutKullanici?.uid;
+    if(!uid)return;
+    try {
+        const snap=await promiseTimeout(database.ref('users/'+uid+'/_syncRecovery').once('value'),8000);
+        const records=snap.val();
+        if(records) v131Download(records,'yildiz-kurtarma-'+Date.now()+'.json');
+        else alert('Bulutta kurtarma kaydı yok.');
+    } catch(e) {alert('Kurtarma arşivi için internet bağlantısını kontrol edin.');}
 }
 function v131Apply(remote) {
     for (const k of Object.keys(v13Local())) localStorage.removeItem(k);
@@ -237,24 +242,37 @@ function v131Plan(base,local,remote) {
     if (v13Equal(remote,base)) return 'push';
     return 'conflict';
 }
-// Merge independent businesses only; related stock, animal and financial fields remain atomic.
-function v132Merge(base, local, remote) {
-    if (!base) return null;
-    const group=k=>k.match(/^isletme_([^_]+)_/)?.[1] ? 'farm:'+k.match(/^isletme_([^_]+)_/)[1] : 'meta';
-    const keys=[...new Set([...Object.keys(base),...Object.keys(local),...Object.keys(remote)])];
-    const out={};
+// Three-way merge: independent farms are atomic; metadata keys are independent.
+// Without a common base, never overwrite a populated cloud farm with local defaults.
+function v15Merge(base, local, remote) {
+    const group=k=>{const m=k.match(/^isletme_([^_]+)_/);return m?'farm:'+m[1]:'meta:'+k;};
+    const keys=[...new Set([...Object.keys(base||{}),...Object.keys(local),...Object.keys(remote)])];
+    const out={}, conflicts=[];
     for(const g of new Set(keys.map(group))) {
         const pick=o=>Object.fromEntries(keys.filter(k=>group(k)===g && Object.hasOwn(o,k)).map(k=>[k,o[k]]));
-        const b=pick(base),l=pick(local),r=pick(remote);
-        if(v13Equal(l,r)||v13Equal(r,b)) Object.assign(out,l);
-        else if(v13Equal(l,b)) Object.assign(out,r);
-        else return null;
+        const b=pick(base||{}),l=pick(local),r=pick(remote);
+        if(v13Equal(l,r)) Object.assign(out,l);
+        else if(base && v13Equal(l,b)) Object.assign(out,r);
+        else if(base && v13Equal(r,b)) Object.assign(out,l);
+        else if(!base && !Object.keys(l).length) Object.assign(out,r);
+        else if(!base && !Object.keys(r).length) Object.assign(out,l);
+        else { Object.assign(out,Object.keys(r).length?r:l); conflicts.push(g); }
     }
-    return out;
+    // Keep all farms visible if their metadata lists diverged.
+    if(conflicts.includes('meta:isletmeListesi')) {
+        const list=o=>guvenliJsonParse(o.isletmeListesi,[]);
+        const farms=new Map();
+        for(const f of [...list(local),...list(remote)]) if(f&&f.id!=null) farms.set(String(f.id),f);
+        out.isletmeListesi=JSON.stringify([...farms.values()]);
+    }
+    return {target:out,conflicts};
 }
+let v15Retry=null;
+let v15Pending=null;
 function verileriBulutaYedekle() {
     if (!mevcutKullanici || mevcutKullanici.uid==='test_kullanici_123') return Promise.resolve();
     const uid=mevcutKullanici.uid;
+    if(v15Pending?.uid===uid) return v15Pending.run;
     const task=async()=>{
         if (mevcutKullanici?.uid!==uid || !navigator.onLine) throw Error('offline/account');
         const ref=database.ref('users/'+uid);
@@ -262,11 +280,23 @@ function verileriBulutaYedekle() {
         if (mevcutKullanici?.uid!==uid) throw Error('account changed');
         const remote=v13Flat(root), local=v13Local(), base=guvenliJsonParse(localStorage.getItem(v13BaseKey(uid)),null);
         let plan=v131Plan(base,local,remote);
-        let target=local;
-        if(plan==='conflict') {const merged=v132Merge(base,local,remote); if(merged){target=merged;plan='merge';}}
-        if (plan==='conflict') {v131ConflictShow(uid,remote); throw Error('conflict');}
+        let target=local, archive=null;
+        // An unexpectedly empty local snapshot is not a deletion request.
+        if(!Object.keys(local).some(k=>k.startsWith('isletme_')) && Object.keys(remote).some(k=>k.startsWith('isletme_'))) plan='pull';
+        if(plan==='conflict') {
+            const merged=v15Merge(base,local,remote); target=merged.target; plan='merge';
+            if(merged.conflicts.length) {
+                archive={at:Date.now(),yerel:local,bulut:remote,base:base||{},groups:merged.conflicts};
+                // Durable account-scoped archive before any local replacement.
+                await offlineSnapshot(uid+':recovery:'+archive.at,archive);
+                if(mevcutKullanici?.uid!==uid) throw Error('account changed');
+            }
+        }
         if (plan==='pull'||plan==='same') {
-            if(plan==='pull') {v131Apply(remote);}
+            if(plan==='pull') {
+                if(!v13Equal(v13Local(),local)) throw Error('local changed; retry');
+                v131Apply(remote);
+            }
             localStorage.setItem(v13BaseKey(uid),JSON.stringify(remote));
             v131Conflict=null;
             if(plan==='pull'&&uygulamaYuklendiMi) {location.reload(); return;}
@@ -274,6 +304,7 @@ function verileriBulutaYedekle() {
             const result=await ref.transaction(current=>{
                 if(!v13Equal(v13Flat(current),remote)) return;
                 const next={...(current||{}),isletmeler:{},meta:{}};
+                if(archive) next._syncRecovery={...(next._syncRecovery||{}),[String(archive.at)]:archive};
                 for(const [k,v] of Object.entries(target)) {
                     const m=k.match(/^isletme_([^_]+)_(.+)$/);
                     if(m) (next.isletmeler[m[1]] ||= {})[k]=v;
@@ -282,21 +313,42 @@ function verileriBulutaYedekle() {
                 for(const k of Object.keys(next)) if(/^\d+$/.test(k)) delete next[k];
                 return next;
             },undefined,false);
-            if(!result.committed) {v131ConflictShow(uid,v13Flat(result.snapshot.val())); throw Error('conflict');}
+            if(!result.committed) throw Error('remote changed; retry');
             if(mevcutKullanici?.uid!==uid) throw Error('account changed');
             localStorage.setItem(v13BaseKey(uid),JSON.stringify(v13Flat(result.snapshot.val())));
             v131Conflict=null;
             if(plan==='merge') {
-                if(!v13Equal(v13Local(),local)) {v131ConflictShow(uid,target); throw Error('local changed during merge');}
+                if(!v13Equal(v13Local(),local)) {
+                    const latest=v13Local();
+                    const rebased=v15Merge(local,latest,target);
+                    if(rebased.conflicts.length) {
+                        const recovery={at:Date.now(),yerel:latest,bulut:target,base:local,groups:rebased.conflicts};
+                        await offlineSnapshot(uid+':recovery:'+recovery.at,recovery);
+                        v131Conflict=recovery;
+                        // Keep current edits intact and retry against the previous base.
+                        localStorage.setItem(v13BaseKey(uid),JSON.stringify(local));
+                        throw Error('local changed; retry');
+                    }
+                    target=rebased.target;
+                }
                 v131Apply(target);
                 if(uygulamaYuklendiMi) {location.reload();return;}
             }
         }
         offlineSnapshot(uid,v13Local(),localStorage.getItem(v13BaseKey(uid))).catch(console.warn);
-        syncDurumGuncelle('', 'Bulutla Eşitlendi · '+saatStr());
+        clearTimeout(v15Retry);
+        syncDurumGuncelle('', (archive || root?._syncRecovery ? 'Eşitlendi · Kurtarma arşivi var' : 'Bulutla Eşitlendi · '+saatStr()));
     };
     const run=v13Sync.catch(()=>{}).then(task); v13Sync=run;
-    run.catch(e=>{console.error(e); if(!v131Conflict) syncDurumGuncelle('error','Eşitleme bekliyor — yeniden denenecek');});
+    v15Pending={uid,run};
+    run.then(()=>{if(v15Pending?.run===run)v15Pending=null;},e=>{
+        if(v15Pending?.run===run)v15Pending=null;
+        console.warn(e);
+        if(mevcutKullanici?.uid!==uid)return;
+        syncDurumGuncelle('local','Yerel kayıt korundu · eşitleme bekliyor');
+        clearTimeout(v15Retry);
+        v15Retry=setTimeout(()=>{if(mevcutKullanici?.uid===uid&&navigator.onLine)verileriBulutaYedekle().catch(()=>{});},15000);
+    });
     return run;
 }
 async function verileriBuluttanCek(uid) {
