@@ -4,17 +4,15 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Yıldız Çiftlik Yönetim Sistemi</title>
-    <link rel="apple-touch-icon" href="icons/icon-192.png">
     <link rel="manifest" href="manifest.json">
     <meta name="theme-color" content="#0f172a">
     <link rel="stylesheet" href="style.css">
-    <link rel="stylesheet" href="v14.css">
 </head>
 <body>
 
 <div id="yukleniyor-ekrani">
     <div class="loader-spinner"></div>
-    <span style="font-weight: 700; font-size: 17px; letter-spacing: -0.2px;">Yıldız Çiftlik v13 Yükleniyor</span>
+    <span style="font-weight: 700; font-size: 17px; letter-spacing: -0.2px;">Yıldız Çiftlik Yükleniyor</span>
     <span style="font-size: 12px; color: #94a3b8;">Bulut verileri kontrol ediliyor...</span>
 </div>
 
@@ -27,7 +25,7 @@
         <input type="password" id="auth-sifre" placeholder="Şifreniz">
         <button type="button" id="btn-giris" onclick="girisYap()" class="btn-primary">Giriş Yap</button>
         <button type="button" id="btn-kayit" onclick="kayitOl()" class="btn-secondary" style="margin-top:8px;">Yeni Hesap Oluştur</button>
-        <button type="button" class="btn-pill" onclick="v13ResetPassword()">Şifremi unuttum</button><div class="auth-divider">veya</div>
+        <div class="auth-divider">veya</div>
         <button type="button" id="btn-google" onclick="googleIleGiris()" class="btn-blue">Google ile Devam Et</button>
         <button type="button" id="btn-test-giris" onclick="gelistiriciGiris()" class="btn-pill" style="display:none; width:100%; margin-top:10px; padding:10px;">Geliştirici / Test Girişi</button>
         <p id="auth-hata" style="color:#dc2626; font-size:12px; margin-top:12px; font-weight:600;"></p>
@@ -61,13 +59,13 @@
                 </button>
                 <button type="button" class="icon-btn" onclick="yedekAl()" title="JSON Yedek İndir">⬇ Yedek</button>
                 <button type="button" class="icon-btn" onclick="document.getElementById('yedekDosyaInput').click()" title="Yedek Geri Yükle">⬆ Yükle</button>
-                <button type="button" class="icon-btn" onclick="v13Resolve()">Eşitleme</button><button type="button" class="icon-btn" onclick="farmCheckpointDownload()">Cihaz yedeği</button><button type="button" class="icon-btn" id="v13Install" onclick="v13Install()">Kur</button><button type="button" class="icon-btn icon-btn-danger" onclick="cikisYap()" title="Çıkış Yap">Çıkış</button>
+                <button type="button" class="icon-btn icon-btn-danger" onclick="cikisYap()" title="Çıkış Yap">Çıkış</button>
                 <input type="file" id="yedekDosyaInput" accept=".json" style="display:none;" onchange="yedekYukle(event)">
             </div>
         </div>
     </header>
 
-    <nav class="v14nav" aria-label="Ana menü"><button data-nav14="home"><span>⌂</span>Özet</button><button data-nav14="besi"><span>▤</span>Besi</button><button data-nav14="herd"><span>♧</span>Sürü</button><button data-nav14="finance"><span>₺</span>Finans</button><button data-nav14="settings"><span>⚙</span>Ayarlar</button></nav><div class="container"><section id="v14Dashboard" class="v14panel"></section><section id="v14Settings" class="v14panel"></section>
+    <div class="container">
 
         <!-- ÖZET KPI KARTLARI -->
         <div class="kpi-strip">
@@ -126,7 +124,7 @@
             </div>
 
             <!-- 1. PATOKLAR (BİRLEŞİK RASYON + FİNANS + TARTIM) -->
-            <div id="rasyonSekmesi" class="sekme-icerik aktif-sekme"><section id="v14Ration" class="v14panel"></section>
+            <div id="rasyonSekmesi" class="sekme-icerik aktif-sekme">
                 <details class="fiyat-akordeon" open>
                     <summary>Yem Fiyatları, Dinamik Yemler & Et Fiyatı</summary>
                     <div style="padding: 12px 16px 0; display:flex; flex-wrap:wrap; gap:10px; align-items:flex-end;">
@@ -139,16 +137,15 @@
                     <div style="padding: 6px 16px 0;">
                         <label class="checkbox-satir" style="margin-top:4px;">
                             <input type="checkbox" id="genelGiderDahilEt">
-                            <span><strong>Genel Giderleri Dahil Et:</strong> Bu ayın yem ve demirbaş dışındaki giderlerini aktif hayvanlara eşit dağıt (yaklaşık).</span>
+                            <span><strong>Genel Giderleri Dahil Et:</strong> Giderler sekmesindeki tutarı aktif hayvan başına maliyete ekle.</span>
                         </label>
                     </div>
                     <div id="dinamikYemFiyatAlani" class="fiyat-grid"></div>
                 </details>
 
-                <details class="panel-card"><summary>Küpe ara / hayvan geçmişi</summary><input id="v13TagSearch" placeholder="Küpe numarası" oninput="v13SearchTags()"><div id="v13TagResults"></div><button class="btn-csv" onclick="v13Export('hayvanHareketleri')">Hayvan hareketleri</button> <button class="btn-csv" onclick="v13Export('hayvanArsiv')">Çıkış arşivi</button></details>
-<details id="v13Opt" class="panel-card"></details><div id="patoklar"></div>
+                <div id="patoklar"></div>
                 <div class="buton-grubu">
-                    <button type="button" class="btn-primary" onclick="patokEkle()">+ Yeni Patok Ekle</button><button class="btn-pill" onclick="v13ArchiveRestore()">Arşivden patok aç</button>
+                    <button type="button" class="btn-primary" onclick="patokEkle()">+ Yeni Patok Ekle</button>
                 </div>
                 <div class="result-box" id="genelSonucAlani" style="display:none;"></div>
             </div>
@@ -158,11 +155,11 @@
                 <div class="panel-card">
                     <h3>Depodaki Mevcut Stoklar (kg)</h3>
                     <p style="font-size:12px; color:var(--text-muted); margin-top:-4px; margin-bottom:12px;">
-                        Tanımlı tüm yemlerin depo miktarını kg cinsinden girin. Stok sayımı ve fiili yem hareketleri ile güncellenir. Günlük rasyon yalnızca tahmindir.
+                        Tanımlı tüm yemlerin depo miktarını kg cinsinden girin. Her gün aktif patokların tüketimi stoktan otomatik düşülür.
                     </p>
                     <div id="dinamikStokGirdiAlani" class="dortlu-grup"></div>
                 </div>
-                <div id="v13Feed" class="panel-card"></div><div id="stokSonucAlani" style="display:none; margin-top: 14px;"></div>
+                <div id="stokSonucAlani" style="display:none; margin-top: 14px;"></div>
             </div>
 
             <!-- 3. SAĞLIK & ARINMA SÜRESİ -->
@@ -185,7 +182,7 @@
             </div>
 
             <!-- 4. GİDER & CARİ TAKİBİ -->
-            <div id="giderSekmesi" class="sekme-icerik"><section id="v14Finance" class="v14panel"></section>
+            <div id="giderSekmesi" class="sekme-icerik">
                 <div class="panel-card">
                     <h3><span>Çiftlik Gideri Ekle</span><button type="button" class="btn-csv" onclick="giderleriCsvIndir()">Excel / CSV İndir</button></h3>
                     <div class="dortlu-grup">
@@ -204,7 +201,7 @@
                     </div>
                     <button type="button" onclick="giderEkle()" class="btn-amber" style="margin-top: 8px;">Gideri Kaydet</button>
                 </div>
-                <details class="panel-card"><summary>Nakit akışı (bağımsız kasa hareketleri)</summary><div class="dortlu-grup"><div><label>Tür</label><select id="v13CashType"><option value="giris">Giriş</option><option value="cikis">Çıkış</option></select></div><div><label>Tarih</label><input id="v13CashDate" type="date"></div><div><label>Tutar</label><input id="v13CashAmount" type="number" min="0"></div><div><label>Açıklama</label><input id="v13CashNote"></div></div><button class="btn-primary" onclick="v13CashAdd()">Kaydet</button><label>Ay filtresi</label><input id="v13CashMonth" type="month" onchange="v13CashRender()"><div id="v13CashResult"></div><button class="btn-csv" onclick="v13Export('nakitHareketleri')">Excel indir</button></details><div id="giderOzetAlani" class="result-box" style="margin-top:14px; display:none;"></div>
+                <div id="giderOzetAlani" class="result-box" style="margin-top:14px; display:none;"></div>
                 <div id="giderListesi" style="margin-top: 14px; overflow-x: auto;"></div>
 
                 <!-- CARİ / ALACAK-VERECEK -->
@@ -232,7 +229,7 @@
             <div id="grafikSekmesi" class="sekme-icerik">
                 <div class="panel-card">
                     <h3>Patok Bazlı Maliyet vs. Tahmini Gelir (TL/Baş)</h3>
-                    <div id="grafikMaliyetGelir"></div><details class="panel-card"><summary>Kesim karar simülatörü</summary><div class="dortlu-grup"><div><label>Canlı kg</label><input id="v13W" type="number" min="0" step="any" value="550"></div><div><label>İlave gün</label><input id="v13Days" type="number" min="0" step="any" value="30"></div><div><label>Günlük artış kg</label><input id="v13Gain" type="number" min="0" step="any" value="1.4"></div><div><label>Randıman %</label><input id="v13Yield" type="number" min="0" step="any" value="55"></div><div><label>Karkas TL/kg</label><input id="v13Price" type="number" min="0" step="any" value="0"></div><div><label>Yem TL/baş/gün</label><input id="v13Cost" type="number" min="0" step="any" value="0"></div><div><label>Diğer TL/baş/gün</label><input id="v13Other" type="number" min="0" step="any" value="0"></div></div><button class="btn-primary" onclick="v13Decision()">Hesapla</button><p id="v13DecisionResult"></p></details>
+                    <div id="grafikMaliyetGelir"></div>
                 </div>
                 <div class="panel-card">
                     <h3>
@@ -257,7 +254,7 @@
                 <button type="button" class="sekme-btn" onclick="sekmeDegistirDamizlik('tohumlamaSekmesi', this)">Tohumlama</button>
             </div>
 
-            <div id="inekKayitSekmesi" class="sekme-icerik aktif-sekme"><section id="v14Herd" class="v14panel"></section><details class="panel-card"><summary>Sürü olay günlüğü</summary><div class="dortlu-grup"><div><label>Küpe</label><input id="v13HerdTag"></div><div><label>Tarih</label><input id="v13HerdDate" type="date"></div><div><label>Olay</label><select id="v13HerdType"><option>Kızgınlık</option><option>Gebelik muayenesi</option><option>Doğum</option><option>Buzağı</option><option>Kuruya çıkarma</option><option>Mastitis</option><option>Süt arınma notu</option><option>Süt tartımı</option><option>Soy kütüğü</option></select></div><div><label>Açıklama / sonuç</label><input id="v13HerdNote"></div></div><button class="btn-primary" onclick="v13HerdAdd()">Olay kaydet</button><div id="v13HerdResult"></div><button class="btn-csv" onclick="v13Export('surucizelge')">Excel indir</button></details>
+            <div id="inekKayitSekmesi" class="sekme-icerik aktif-sekme">
                 <div class="panel-card">
                     <h3>Sürü Listesi ve Günlük Süt Verimi</h3>
                     <div class="dortlu-grup">
@@ -308,7 +305,7 @@
 
             <div id="sutSatisSekmesi" class="sekme-icerik">
                 <div class="panel-card">
-                    <h3>Günlük Süt Satışı ve Gelir</h3><p class="v14muted">Önce Sürü ekranında tüm sağmal hayvanların bireysel süt miktarlarını ve ayırma durumunu kaydedin. Arınmalı süt satışa dahil edilemez.</p>
+                    <h3>Günlük Süt Satışı ve Gelir</h3>
                     <div class="ikili-grup">
                         <div class="form-group"><label>Tarih</label><input type="date" id="sutSatisTarih"></div>
                         <div class="form-group"><label>Günlük Toplam Sağım (Litre)</label><input type="number" id="sutSatisToplam"></div>
@@ -589,25 +586,17 @@
     appId: "1:873010077952:web:8e114e35138b5879f753e5",
     measurementId: "G-EHTBN7VKQY"
   };
-  if(window.firebase?.auth&&window.firebase?.database)firebase.initializeApp(firebaseConfig);else window.firebase=undefined;
-  const database = window.firebase ? firebase.database() : null;
-  if(!window.firebase){window.firebase={auth:()=>({onAuthStateChanged:cb=>setTimeout(()=>cb(null),0),signInWithEmailAndPassword:()=>Promise.reject({code:'auth/network-request-failed'}),createUserWithEmailAndPassword:()=>Promise.reject({code:'auth/network-request-failed'}),sendPasswordResetEmail:()=>Promise.reject(Error('offline')),signInWithPopup:()=>Promise.reject({code:'auth/network-request-failed'})})};firebase.auth.GoogleAuthProvider=function(){};}
+  firebase.initializeApp(firebaseConfig);
+  const database = firebase.database();
 </script>
 
-<script src="js/core.js"></script>
-<script src="js/storage.js"></script>
-<script src="js/sync.js"></script>
-<script src="js/features.js"></script>
-<script src="js/xlsx.js"></script>
-<script src="js/v14-core.js"></script>
-<script src="js/v14-ui.js"></script>
 <script src="script.js"></script>
 
 <script>
   if ('serviceWorker' in navigator) {
     window.addEventListener('load', () => {
       navigator.serviceWorker.register('sw.js')
-        .then(reg => {if(reg.waiting&&confirm('Yeni sürüm hazır. Şimdi yenilensin mi?'))reg.waiting.postMessage('SKIP_WAITING');reg.addEventListener('updatefound',()=>{const w=reg.installing;if(w)w.addEventListener('statechange',()=>{if(w.state==='installed'&&navigator.serviceWorker.controller&&confirm('Yeni sürüm hazır. Şimdi yenilensin mi?'))w.postMessage('SKIP_WAITING');});});let reloading=false;navigator.serviceWorker.addEventListener('controllerchange',()=>{if(!reloading&&navigator.serviceWorker.controller){reloading=true;location.reload();}});})
+        .then(reg => console.log('Service Worker kayıt başarılı:', reg.scope))
         .catch(err => console.warn('Service Worker kayıt hatası:', err));
     });
   }

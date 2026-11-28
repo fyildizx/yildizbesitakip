@@ -1,11 +1,44 @@
-const CACHE_NAME='yildiz-ciftlik-v14.0';
-const LOCAL=['./','index.html','script.js','style.css','manifest.json','js/core.js','js/storage.js','js/sync.js','js/features.js','js/xlsx.js','js/v14-core.js','js/v14-ui.js','v14.css','icons/icon-192.png','icons/icon-512.png','icons/maskable-512.png'];
-const SDK=['firebase-app-compat.js','firebase-auth-compat.js','firebase-database-compat.js'].map(x=>'https://www.gstatic.com/firebasejs/10.8.0/'+x);
-self.addEventListener('install',e=>e.waitUntil((async()=>{const cache=await caches.open(CACHE_NAME);await cache.addAll(LOCAL);await Promise.allSettled(SDK.map(async u=>{const req=new Request(u,{mode:'no-cors'});const r=await fetch(req);if(r.ok||r.type==='opaque')await cache.put(req,r);}));})()));
-self.addEventListener('activate',e=>e.waitUntil((async()=>{for(const k of await caches.keys())if(k.startsWith('yildiz-ciftlik-')&&k!==CACHE_NAME)await caches.delete(k);await self.clients.claim();})()));
-self.addEventListener('message',e=>{if(e.data==='SKIP_WAITING')self.skipWaiting();});
-self.addEventListener('fetch',e=>{const r=e.request,u=new URL(r.url);if(r.method!=='GET')return;if(SDK.includes(u.href)){e.respondWith((async()=>{const c=await caches.open(CACHE_NAME);const old=await c.match(r);if(old)return old;const fresh=await fetch(r);if(fresh.ok||fresh.type==='opaque')await c.put(r,fresh.clone());return fresh;})());return;}if(u.origin!==self.location.origin)return;if(r.mode==='navigate'){e.respondWith((async()=>{const cached=await caches.match('index.html');if(cached)return cached;try{return await fetch(r);}catch{return Response.error();}})());return;}const allowed=LOCAL.some(x=>new URL(x,self.registration.scope).href===u.href);if(!allowed)return;e.respondWith((async()=>{const cache=await caches.open(CACHE_NAME);const old=await cache.match(r);if(old)return old;try{const fresh=await fetch(r);if(fresh.ok)await cache.put(r,fresh.clone());return fresh;}catch{return Response.error();}})());});
+const CACHE_NAME = 'yildiz-ciftlik-v12';
+const CACHE_FILES = [
+    'index.html',
+    'script.js',
+    'style.css',
+    'manifest.json'
+];
 
-// Data-only FCM web push. Do not display confidential data in notification.
-self.addEventListener('push',e=>{let data;try{data=e.data?.json();}catch{return;}if(!data)return;e.waitUntil(self.registration.showNotification('Yıldız Çiftlik',{body:'Kontrol etmeniz gereken çiftlik görevleri var.',icon:'icons/icon-192.png',tag:'yildiz-gorev',data:{url:new URL('index.html',self.registration.scope).href}}));});
-self.addEventListener('notificationclick',e=>{e.notification.close();e.waitUntil((async()=>{const url=new URL('index.html',self.registration.scope).href;const windows=await self.clients.matchAll({type:'window',includeUncontrolled:true});const client=windows.find(c=>c.url.startsWith(self.registration.scope));if(client)return client.focus();return self.clients.openWindow(url);})());});
+self.addEventListener('install', (event) => {
+    event.waitUntil(
+        caches.open(CACHE_NAME).then((cache) => cache.addAll(CACHE_FILES))
+    );
+    self.skipWaiting();
+});
+
+self.addEventListener('activate', (event) => {
+    event.waitUntil(
+        caches.keys().then((keys) =>
+            Promise.all(keys.filter(k => k !== CACHE_NAME).map(k => caches.delete(k)))
+        )
+    );
+    self.clients.claim();
+});
+
+self.addEventListener('fetch', (event) => {
+    if (event.request.method !== 'GET') return;
+
+    const url = event.request.url;
+    if (url.includes('firebaseio.com') || url.includes('googleapis.com') || url.includes('gstatic.com')) {
+        return;
+    }
+
+    event.respondWith(
+        fetch(event.request)
+            .then((networkResponse) => {
+                const responseClone = networkResponse.clone();
+                caches.open(CACHE_NAME).then((cache) => {
+                    cache.put(event.request, responseClone);
+                });
+                return networkResponse;
+            })
+            .catch(() => caches.match(event.request))
+    );
+});
