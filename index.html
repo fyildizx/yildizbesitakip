@@ -6,7 +6,7 @@
     <title>Yıldız Çiftlik Yönetim Sistemi</title>
     <link rel="manifest" href="manifest.json">
     <meta name="theme-color" content="#0f172a">
-    <link rel="stylesheet" href="style.css?v=20">
+    <link rel="stylesheet" href="style.css?v=21">
 </head>
 <body>
 
@@ -270,11 +270,16 @@
 
         <!-- ═══ DAMIZLIK MODÜLÜ ═══ -->
         <div id="damizlikModulu" class="modul-icerik">
+            <div id="v21Dashboard" class="panel-card v21-panel"></div>
             <div class="sekme-menu">
                 <button type="button" class="sekme-btn aktif" onclick="sekmeDegistirDamizlik('inekKayitSekmesi', this)">İnek & Süt</button>
                 <button type="button" class="sekme-btn" onclick="sekmeDegistirDamizlik('damizlikRasyonSekmesi', this)">Damızlık Rasyon</button>
                 <button type="button" class="sekme-btn" onclick="sekmeDegistirDamizlik('sutSatisSekmesi', this)">Süt Satış & Gelir</button>
-                <button type="button" class="sekme-btn" onclick="sekmeDegistirDamizlik('tohumlamaSekmesi', this)">Tohumlama</button>
+                <button type="button" class="sekme-btn" onclick="sekmeDegistirDamizlik('tohumlamaSekmesi', this)">Üreme</button>
+                <button type="button" class="sekme-btn" onclick="sekmeDegistirDamizlik('v21Milk', this)">Sağım Geçmişi</button>
+                <button type="button" class="sekme-btn" onclick="sekmeDegistirDamizlik('v21Calf', this)">Buzağı</button>
+                <button type="button" class="sekme-btn" onclick="sekmeDegistirDamizlik('v21Health', this)">Sağlık</button>
+                <button type="button" class="sekme-btn" onclick="sekmeDegistirDamizlik('v21Finance', this)">Finans</button>
             </div>
 
             <div id="inekKayitSekmesi" class="sekme-icerik aktif-sekme">
@@ -288,17 +293,17 @@
                             <select id="inekDurum">
                                 <option value="Sağmal">Sağmal (Süt Veriyor)</option>
                                 <option value="Kuru">Kuruda</option>
-                                <option value="Düve">Düve</option>
+                                <option value="Düve">Düve</option><option value="Buzağı">Buzağı</option><option value="Besiye aktarıldı">Besiye aktarıldı</option><option value="Sürü dışı">Sürü dışı</option>
                             </select>
                         </div>
                     </div>
-                    <button type="button" onclick="inekEkle()" class="btn-primary" style="margin-top:8px;">İnek Ekle / Güncelle</button>
+                    <div class="v21-grid"><div class="form-group"><label for="v21Breed">Irk</label><input id="v21Breed" type="text" ></div><div class="form-group"><label for="v21Born">Doğum tarihi</label><input id="v21Born" type="date" ></div><div class="form-group"><label for="v21Price">Alış fiyatı (TL)</label><input id="v21Price" type="number" min="0" step="any"></div><div class="form-group"><label for="v21Mother">Anne küpe</label><input id="v21Mother" type="text" ></div><div class="form-group"><label for="v21Father">Baba / sperma kodu</label><input id="v21Father" type="text" ></div><div class="form-group"><label for="v21Sex">Cinsiyet</label><select id="v21Sex"><option>Dişi</option><option>Erkek</option></select></div><div class="form-group"><label for="v21Note">Not</label><input id="v21Note" type="text" ></div></div><button type="button" onclick="inekEkle()" class="btn-primary" style="margin-top:8px;">İnek Ekle / Güncelle</button>
                 </div>
                 <div id="sutOzetAlan" class="result-box" style="margin-top:14px; display:none;"></div>
                 <div id="inekListesiAlan" style="margin-top: 14px; overflow-x: auto;"></div>
             </div>
 
-            <div id="damizlikRasyonSekmesi" class="sekme-icerik">
+            <div id="damizlikRasyonSekmesi" class="sekme-icerik"><div class="panel-card v21-panel"><h3>Grup rasyonu ve ortak yem deposu</h3><p class="v21-note">Günlük grup toplamı kg olarak girilir. Rasyonu kaydetmek stok düşmez; gerçekleşen günü kaydetmek stoktan düşer. Besi ile aynı karma işletmede depo ortaktır.</p><div class="v21-grid"><div class="form-group"><label for="v21Group">Grup</label><select id="v21Group"><option>Sağmal</option><option>Kuru</option><option>Düve</option><option>Buzağı</option></select></div><div class="form-group"><label for="v21FeedDate">Tüketim tarihi</label><input id="v21FeedDate" type="date" ></div></div><div id="v21FeedRows"></div><button type="button" class="btn-primary" onclick="v21SaveRation()">Rasyonu kaydet</button> <button type="button" class="btn-primary" onclick="v21Consume()">Tüketimi kaydet ve stoktan düş</button><div id="v21FeedHistory"></div></div><div class="panel-card v21-panel"><h3>Ortak stok (torba / kg)</h3><div class="v21-grid"><div class="form-group"><label for="v21StockFeed">Yem</label><select id="v21StockFeed"></select></div><div class="form-group"><label for="v21Bag">Çuval kg</label><input id="v21Bag" type="number" min="0" step="any"></div><div class="form-group"><label for="v21Unit">Birim</label><select id="v21Unit"><option>Torba</option><option>kg</option></select></div><div class="form-group"><label for="v21StockQty">Mevcut toplam stok</label><input id="v21StockQty" type="number" min="0" step="any"></div><div class="form-group"><label for="v21StockPrice">Kg fiyatı (TL)</label><input id="v21StockPrice" type="number" min="0" step="any"></div></div><button type="button" class="btn-primary" onclick="v21StockSave()">Stok ve fiyatı kaydet</button><div id="v21StockSummary"></div><p class="v21-note">Miktar mevcut toplamı değiştirir; alış kaydı değildir. Yeni yem türünü besi yem yönetiminde veya aşağıdan ekleyebilirsin.</p><div class="v21-grid"><div class="form-group"><label for="v21NewFeed">Yeni yem adı</label><input id="v21NewFeed" type="text" ></div><div class="form-group"><label for="v21NewType">Tür</label><select id="v21NewType"><option>kaba</option><option>kesif</option><option>katki</option></select></div></div><button type="button" class="btn-primary" onclick="v21NewFeedAdd()">Yeni yem ekle</button></div><details><summary>Eski sağmal rasyon hesaplayıcısı (kayıtlar korunur)</summary>
                 <details class="fiyat-akordeon" open>
                     <summary>Damızlık Yem Fiyatları</summary>
                     <div class="fiyat-grid">
@@ -324,8 +329,7 @@
                     </div>
                     <div id="sonuc_damizlikRasyon" class="patok-ic-sonuc" style="display:none; margin-top: 14px;"></div>
                 </div>
-            </div>
-
+            </details></div><!-- v21 legacy wrapper close -->
             <div id="sutSatisSekmesi" class="sekme-icerik">
                 <div class="panel-card">
                     <h3>Günlük Süt Satışı ve Gelir</h3>
@@ -345,7 +349,7 @@
                 <div id="sutSatisListesi" style="margin-top: 14px; overflow-x: auto;"></div>
             </div>
 
-            <div id="tohumlamaSekmesi" class="sekme-icerik">
+            <div id="tohumlamaSekmesi" class="sekme-icerik"><div class="panel-card v21-panel"><h3>Üreme ve gebelik işlemleri</h3><div class="v21-grid"><div class="form-group"><label for="v21ReproCow">Hayvan</label><select id="v21ReproCow"></select></div><div class="form-group"><label for="v21ReproDate">Tarih</label><input id="v21ReproDate" type="date" ></div><div class="form-group"><label for="v21ReproType">İşlem</label><select id="v21ReproType"><option>Kızgınlık</option><option>Gebelik pozitif</option><option>Gebelik negatif</option><option>Kuruya çıkarma</option><option>Doğum</option><option>Düşük</option></select></div><div class="form-group"><label for="v21ReproNote">Not / veteriner</label><input id="v21ReproNote" type="text" ></div></div><button type="button" class="btn-primary" onclick="v21ReproSave()">İşlemi kaydet</button><div id="v21ReproHistory"></div></div>
                 <div class="panel-card">
                     <h3>Tohumlama ve Doğum Takibi</h3>
                     <div class="uclu-grup">
@@ -357,6 +361,7 @@
                 </div>
                 <div id="tohumlamaListesiAlan" style="margin-top: 14px; overflow-x: auto;"></div>
             </div>
+<div id="v21Milk" class="sekme-icerik"><div class="panel-card v21-panel"><h3>Bireysel günlük sağım</h3><div class="v21-grid"><div class="form-group"><label for="v21MilkCow">Sağmal</label><select id="v21MilkCow"></select></div><div class="form-group"><label for="v21MilkDate">Tarih</label><input id="v21MilkDate" type="date" ></div><div class="form-group"><label for="v21AM">Sabah (L)</label><input id="v21AM" type="number" min="0" step="any"></div><div class="form-group"><label for="v21PM">Akşam (L)</label><input id="v21PM" type="number" min="0" step="any"></div><div class="form-group"><label for="v21Discard">Satışa uygun olmayan süt (L)</label><input id="v21Discard" type="number" min="0" step="any"></div></div><button type="button" class="btn-primary" onclick="v21MilkSave()">Sağımı kaydet / güncelle</button><p id="v21MilkMonthly" class="result-box"></p><div id="v21MilkHistory"></div></div></div><div id="v21Calf" class="sekme-icerik"><div class="panel-card v21-panel"><h3>Buzağı kaydı</h3><div class="v21-grid"><div class="form-group"><label for="v21CalfTag">Buzağı küpe</label><input id="v21CalfTag" type="text" ></div><div class="form-group"><label for="v21CalfMother">Anne</label><select id="v21CalfMother"></select></div><div class="form-group"><label for="v21CalfFather">Baba / sperma</label><input id="v21CalfFather" type="text" ></div><div class="form-group"><label for="v21CalfDate">Doğum tarihi</label><input id="v21CalfDate" type="date" ></div><div class="form-group"><label for="v21CalfSex">Cinsiyet</label><select id="v21CalfSex"><option>Dişi</option><option>Erkek</option></select></div><div class="form-group"><label for="v21CalfWeight">Doğum kg</label><input id="v21CalfWeight" type="number" min="0" step="any"></div><div class="form-group"><label for="v21Colostrum">Ağız sütü (L)</label><input id="v21Colostrum" type="number" min="0" step="any"></div><div class="form-group"><label for="v21Wean">Sütten kesme tarihi</label><input id="v21Wean" type="date" ></div></div><button type="button" class="btn-primary" onclick="v21CalfSave()">Buzağı kaydet</button><div id="v21CalfList"></div></div><div class="panel-card v21-panel"><h3>Besiye erkek buzağı aktarımı</h3><div class="v21-grid"><div class="form-group"><label for="v21TransferCow">Erkek buzağı</label><select id="v21TransferCow"></select></div><div class="form-group"><label for="v21TransferPatok">Hedef patok</label><select id="v21TransferPatok"></select></div><div class="form-group"><label for="v21TransferKg">Güncel ağırlık (kg)</label><input id="v21TransferKg" type="number" min="0" step="any"></div><div class="form-group"><label for="v21TransferPrice">İç transfer değeri (TL)</label><input id="v21TransferPrice" type="number" min="0" step="any"></div></div><button type="button" class="btn-primary" onclick="v21Transfer()">Besiye aktar</button><p class="v21-note">Yalnızca aynı karma işletme içinde; mevcut patok ağırlığı ve alış maliyeti baş sayısına göre güncellenir.</p></div></div><div id="v21Health" class="sekme-icerik"><div class="panel-card v21-panel"><h3>Bireysel sağlık ve büyüme kaydı</h3><div class="v21-grid"><div class="form-group"><label for="v21HealthCow">Hayvan</label><select id="v21HealthCow"></select></div><div class="form-group"><label for="v21HealthDate">Tarih</label><input id="v21HealthDate" type="date" ></div><div class="form-group"><label for="v21HealthType">İşlem</label><select id="v21HealthType"><option>Hastalık</option><option>Mastitis</option><option>Aşı</option><option>Tedavi</option><option>Veteriner</option><option>Tartım</option><option>Sütten kesme</option></select></div><div class="form-group"><label for="v21HealthNote">Açıklama / ilaç</label><input id="v21HealthNote" type="text" ></div><div class="form-group"><label for="v21HealthKg">Tartım kg (varsa)</label><input id="v21HealthKg" type="number" min="0" step="any"></div><div class="form-group"><label for="v21Withdrawal">Süt arınma bitişi (veterinerin belirttiği)</label><input id="v21Withdrawal" type="date" ></div><div class="form-group"><label for="v21HealthCost">Gider (TL)</label><input id="v21HealthCost" type="number" min="0" step="any"></div></div><button type="button" class="btn-primary" onclick="v21HealthSave()">Sağlık kaydı ekle</button><div id="v21HealthHistory"></div></div></div><div id="v21Finance" class="sekme-icerik"><div class="panel-card v21-panel"><h3>Damızlık gider ve ek gelir</h3><div class="v21-grid"><div class="form-group"><label for="v21FinDate">Tarih</label><input id="v21FinDate" type="date" ></div><div class="form-group"><label for="v21FinType">Kategori</label><select id="v21FinType"><option>Veteriner</option><option>İlaç</option><option>Elektrik</option><option>İşçilik</option><option>Nakliye</option><option>Diğer gider</option><option>Yem alımı (nakit)</option><option>Buzağı satışı</option><option>Diğer gelir</option></select></div><div class="form-group"><label for="v21FinAmount">Tutar (TL)</label><input id="v21FinAmount" type="number" min="0" step="any"></div><div class="form-group"><label for="v21FinNote">Açıklama</label><input id="v21FinNote" type="text" ></div></div><button type="button" class="btn-primary" onclick="v21FinSave()">Kayıt ekle</button></div><div class="panel-card v21-panel"><h3>Dönem raporu</h3><div class="v21-grid"><div class="form-group"><label for="v21From">Başlangıç</label><input id="v21From" type="date" ></div><div class="form-group"><label for="v21To">Bitiş</label><input id="v21To" type="date" ></div></div><button type="button" class="btn-primary" onclick="v21FinanceRender()">Raporu getir</button> <button type="button" class="btn-primary" onclick="v21FinanceCSV()">CSV indir</button><div id="v21FinanceReport"></div><h4>Karma işletme karşılaştırması</h4><p id="v21Combined" class="v21-note"></p><p class="v21-note">Kayıtlı gelir ve gerçekleşen yem tüketimi ile diğer giderler karşılaştırılır. Yem alımı ayrıca nakit çıkışı olarak gösterilir; tekrar maliyete eklenmez. Amortisman ve eksik giderler otomatik hesaplanmaz.</p></div></div>
         </div>
 
         <!-- ═══ KESİM & GEÇMİŞ MODÜLÜ ═══ -->
@@ -615,7 +620,7 @@
 
 <script src="offline-store.js"> </script>
 <script src="besi-core.js"></script>
-<script src="script.js?v=20"></script>
+<script src="script.js?v=21"></script>
 
 <script>
   if ('serviceWorker' in navigator) {

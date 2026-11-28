@@ -1478,3 +1478,6 @@ button:active { transform: scale(0.99); }
 @media (max-width:600px) { .kpi-strip .kpi-card:last-child {grid-column:1/-1;} }
 
 #giderIptalBtn[hidden] { display:none !important; }
+
+/* V21 damızlık */
+.v21-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:10px}.v21-panel{margin:12px 0}.v21-panel button{margin:5px 0}.v21-note{font-size:12px;color:var(--text-muted);margin:8px 0}.v21-table{overflow-x:auto;margin-top:12px}.v21-table table{min-width:480px;width:100%}.v21-feed-row{display:grid;grid-template-columns:1fr 100px 1fr;gap:8px;align-items:center;padding:6px 0;border-bottom:1px solid var(--border)}.v21-feed-row input{min-width:0;width:100%}.v21-dashboard-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(125px,1fr));gap:8px}.v21-dashboard-grid .metric-box{min-width:0}
