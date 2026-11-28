@@ -1,4 +1,4 @@
-# Yıldız Çiftlik V13.1 — pilot sürüm
+# Yıldız Çiftlik V18 — canlı eşitleme (önceki sürüm notları aşağıda)
 
 ## Kurulum
 1. V12'de her işletmenin JSON yedeğini alın. GitHub deposunun mevcut sürümünü saklayın.
@@ -47,3 +47,13 @@ Patok yem girişleri günlük toplam kg olarak saklanır. Eski kg/baş kayıtlar
 - Birim veya çuval ağırlığı değiştirilirken mevcut toplam kg ve TL/kg değişmez. Torba karşılığı standart ağırlığa göre hesaplanır; farklı ağırlıkta paketler fiziksel olarak ayrı takip edilmez.
 - Stok girişi mevcut toplamı değiştirir; alım ekleme hareketi değildir. Giriş alanından çıkınca kaydedilir. Fiyatlar mevcut TL/kg alanına bağlanır. Değer güncel birim fiyat üzerinden tahmindir, muhasebe envanter maliyeti değildir.
 - V16 eşitleme kodu değiştirilmedi. Önce yedek alın; tüm cihazları V17'ye güncelleyin. Canlı Firebase ve cihaz testi yapılmadı.
+
+## V18 — Cihazlar arası canlı eşitleme
+- Firebase Realtime Database üzerinde kullanıcıya özel `users/UID` canlı `value` dinleyicisi ve `.info/connected` bağlantı takibi eklendi. Değişiklikler alınırken mevcut karşılaştırmalı transaction korunur; dinleyici işlem önbelleğini de canlı tutar.
+- Bulut değişikliğinde kısa gecikmeyle eşitleme, bağlantı dönüşünde tekrar eşitleme, 15 saniyelik yedek kontrol. Kendi yazım bildirimleri karşılaştırma ile sonsuz yazma döngüsü oluşturmaz.
+- Aktif giriş alanı veya açık modal varsa uzaktan gelen yenileme ertelenir. Başka cihazın verisi alındığında gerektiğinde sayfa otomatik yenilenir. Kaydet düğmesi olan formları yenilemeden önce kaydedin.
+- Çakışma güvenlik politikası V15 gibi kalır: aynı işletmede eşzamanlı farklı değişikliklerde bulut sürümü esas alınır, iki sürüm arşivlenir; arşiv otomatik geri yüklenmez.
+- Bağlantı ve izin hataları durum satırında ayrıştırılır. Durum satırına tıklayarak eşitleme yeniden denenebilir; yeşil durumda kurtarma arşivi varsa indirilir.
+- V16 patok toplamı ve V17 torba/kg stok sistemi korunmuştur. Firebase kuralları değiştirilmedi.
+- Test: `node --check script.js`, `node --check sw.js`, `node tests/stock.test.cjs`, `node tests/live-sync.test.cjs`. Canlı eşitleme testi Firebase davranışını taklit eden yerel iki istemciyle yapılır; gerçek Firebase hesabında, telefonda veya GitHub Pages üzerinde doğrulanmamıştır.
+- Kurulum: her cihazda JSON yedeği alıp tüm cihazları aynı sürüme yükseltin. Aynı Firebase hesabı ve aynı işletmeyi kullanın. Bir test kaydını cihaz A'da değiştirin ve cihaz B'de otomatik güncellemeyi kontrol edin; sonra tersini deneyin. Yetki hatası görülürse Firebase Realtime Database Rules ekranını kontrol edin; kuralları herkese açık yapmayın.

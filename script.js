@@ -1,5 +1,5 @@
 // ═══════════════════════════════════════════════════════════════════════════
-// YILDIZ ÇİFTLİK YÖNETİM SİSTEMİ — v17 torba / kg stok
+// YILDIZ ÇİFTLİK YÖNETİM SİSTEMİ — v18 canlı eşitleme
 // Patok Toplamı Dinamik Rasyon · Tahmini Kümülatif Yem Gideri · Tartım & FCR
 // İlaç Arınma Kilidi · Cari Takip · Offline SVG Grafikler · WhatsApp & PDF
 // ═══════════════════════════════════════════════════════════════════════════
@@ -90,6 +90,8 @@ async function cikisYap() {
     try {
         if (mevcutKullanici?.uid !== 'test_kullanici_123') {
             await promiseTimeout(verileriBulutaYedekle(), 12000);
+            const base=guvenliJsonParse(localStorage.getItem(v13BaseKey(mevcutKullanici.uid)),null);
+            if(!base || !v13Equal(base,v13Local()))throw Error('unsynced records');
         }
         if(mevcutKullanici) await offlineDelete(mevcutKullanici.uid);
         await auth.signOut();
@@ -144,11 +146,13 @@ auth.onAuthStateChanged((user) => {
         localStorage.setItem('sonKullaniciUid', user.uid);
 
         mevcutKullanici = user;
+        v18Listen(user.uid);
         document.getElementById('auth-ekrani').style.display = 'none';
         document.getElementById('ana-uygulama').style.display = 'block';
         syncDurumGuncelle('syncing', 'Buluttan yükleniyor...');
         verileriBuluttanCek(user.uid);
     } else {
+        v18Stop();
         uygulamaYuklendiMi = false;
         mevcutKullanici = null;
         document.getElementById('auth-ekrani').style.display = 'flex';
@@ -178,6 +182,8 @@ function bulutaYedekleZamanla() {
         syncDurumGuncelle('local', 'Çevrimdışı (Yerel Kaydedildi)');
         return;
     }
+    const base = guvenliJsonParse(localStorage.getItem(v13BaseKey(mevcutKullanici.uid)),null);
+    if(base && v13Equal(base,v13Local())) return;
     syncDurumGuncelle('syncing', 'Kaydediliyor...');
     clearTimeout(bulutZamanlayici);
     bulutZamanlayici = setTimeout(() => {
@@ -269,14 +275,86 @@ function v15Merge(base, local, remote) {
 }
 let v15Retry=null;
 let v15Pending=null;
+// Keep an actual RTDB subscription alive: once() alone releases the cache and
+// a compare-and-swap transaction may start with null and abort prematurely.
+let v18Live=null, v18Timer=null, v18Again=false, v18HasRecovery=false;
+function v18Stop(){
+    if(v18Live){v18Live.ref.off('value',v18Live.value);v18Live.info.off('value',v18Live.connection);}
+    v18Live=null; clearTimeout(v18Timer); clearTimeout(v15Retry); v18Again=false; v18HasRecovery=false;
+}
+function v18Request(delay=120){
+    if(!v18Live || !uygulamaYuklendiMi || !navigator.onLine)return;
+    clearTimeout(v18Timer);
+    v18Timer=setTimeout(()=>{if(v15Pending){v18Again=true;return;}verileriBulutaYedekle().catch(()=>{});},delay);
+}
+function v18Listen(uid){
+    if(v18Live?.uid===uid)return;
+    v18Stop();
+    const ref=database.ref('users/'+uid), info=database.ref('.info/connected');
+    const state={uid,ref,info,connected:false,ready:false,error:null,last:null};
+    v18Live=state;
+    state.value=snap=>{
+        if(v18Live!==state)return;
+        const root=snap.val(), flat=v13Flat(root);
+        const changed=!state.ready || !v13Equal(state.last,flat);
+        state.ready=true; state.error=null; state.last=flat;
+        v18HasRecovery=Boolean(root?._syncRecovery);
+        if(changed)v18Request();
+    };
+    state.connection=snap=>{
+        if(v18Live!==state)return;
+        state.connected=snap.val()===true;
+        if(state.connected)v18Request();
+        else if(uygulamaYuklendiMi)syncDurumGuncelle('local','Bulut bağlantısı bekleniyor · yerel kayıt');
+    };
+    const failed=e=>{if(v18Live===state){state.error=e;v18Error(e);}};
+    ref.on('value',state.value,failed);
+    info.on('value',state.connection,failed);
+}
+async function v18Ready(uid){
+    const state=v18Live;
+    if(!state || state.uid!==uid)throw Error('account changed');
+    for(let i=0;i<80;i++){
+        if(v18Live!==state)throw Error('account changed');
+        if(state.error)throw state.error;
+        if(!navigator.onLine)throw Error('offline');
+        if(state.ready&&state.connected)return state;
+        await new Promise(r=>setTimeout(r,100));
+    }
+    throw Error('connection timeout');
+}
+function v18Editing(){
+    if(!uygulamaYuklendiMi)return false;
+    const el=document.activeElement;
+    if(el && /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName) && !['checkbox','button','file','hidden'].includes(el.type))return true;
+    return Array.from(document.querySelectorAll('.modal-overlay')).some(m=>getComputedStyle(m).display!=='none');
+}
+function v18Error(e){
+    const code=String(e?.code||e?.message||'unknown');
+    const status=document.getElementById('syncMetin');
+    if(status)status.title='Eşitleme ayrıntısı: '+code;
+    if(/permission.denied/i.test(code))syncDurumGuncelle('error','Firebase yazma/okuma izni reddedildi');
+    else if(/offline|connection|timeout|network/i.test(code))syncDurumGuncelle('local','Bulut bağlantısı bekleniyor · yerel kayıt');
+    else if(/retry|changed/i.test(code))syncDurumGuncelle('syncing','Eşitleme yeniden deneniyor');
+    else syncDurumGuncelle('error','Eşitleme başarısız · ayrıntı için dokun');
+}
+async function v18SyncClick(){
+    const dot=document.getElementById('syncDot');
+    if(v18HasRecovery && dot?.className==='sync-dot '){await v131Recover();return;}
+    try{await verileriBulutaYedekle();}catch(e){alert('Eşitleme: '+String(e?.code||e?.message||e));}
+}
+document.addEventListener('focusout',()=>v18Request(300));
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)v18Request();});
 function verileriBulutaYedekle() {
     if (!mevcutKullanici || mevcutKullanici.uid==='test_kullanici_123') return Promise.resolve();
     const uid=mevcutKullanici.uid;
     if(v15Pending?.uid===uid) return v15Pending.run;
     const task=async()=>{
         if (mevcutKullanici?.uid!==uid || !navigator.onLine) throw Error('offline/account');
-        const ref=database.ref('users/'+uid);
+        const live=await v18Ready(uid);
+        const ref=live.ref;
         const root=(await promiseTimeout(ref.once('value'),8000)).val();
+        if(!live.connected)throw Error('connection lost');
         if (mevcutKullanici?.uid!==uid) throw Error('account changed');
         const remote=v13Flat(root), local=v13Local(), base=guvenliJsonParse(localStorage.getItem(v13BaseKey(uid)),null);
         let plan=v131Plan(base,local,remote);
@@ -291,6 +369,12 @@ function verileriBulutaYedekle() {
                 await offlineSnapshot(uid+':recovery:'+archive.at,archive);
                 if(mevcutKullanici?.uid!==uid) throw Error('account changed');
             }
+        }
+        // Never refresh the page while an input or modal is being edited.
+        if((plan==='pull'||plan==='merge') && v18Editing()) {
+            syncDurumGuncelle('syncing','Diğer cihaz güncelledi · düzenleme bitince alınacak');
+            v18Request(2000);
+            return;
         }
         if (plan==='pull'||plan==='same') {
             if(plan==='pull') {
@@ -318,6 +402,12 @@ function verileriBulutaYedekle() {
             localStorage.setItem(v13BaseKey(uid),JSON.stringify(v13Flat(result.snapshot.val())));
             v131Conflict=null;
             if(plan==='merge') {
+                if(v18Editing() && !v13Equal(target,v13Local())) {
+                    if(base) localStorage.setItem(v13BaseKey(uid),JSON.stringify(base));
+                    else localStorage.removeItem(v13BaseKey(uid));
+                    v18Request(2000);
+                    return;
+                }
                 if(!v13Equal(v13Local(),local)) {
                     const latest=v13Local();
                     const rebased=v15Merge(local,latest,target);
@@ -331,23 +421,31 @@ function verileriBulutaYedekle() {
                     }
                     target=rebased.target;
                 }
-                v131Apply(target);
-                if(uygulamaYuklendiMi) {location.reload();return;}
+                const changed=!v13Equal(v13Local(),target);
+                if(changed){v131Apply(target);
+                    if(uygulamaYuklendiMi) {location.reload();return;}
+                }
             }
         }
         offlineSnapshot(uid,v13Local(),localStorage.getItem(v13BaseKey(uid))).catch(console.warn);
         clearTimeout(v15Retry);
-        syncDurumGuncelle('', (archive || root?._syncRecovery ? 'Eşitlendi · Kurtarma arşivi var' : 'Bulutla Eşitlendi · '+saatStr()));
+        if(!live.connected)throw Error('connection lost');
+        v18HasRecovery=Boolean(archive || root?._syncRecovery || v18HasRecovery);
+        const dirty=!v13Equal(v13Local(),guvenliJsonParse(localStorage.getItem(v13BaseKey(uid)),{}));
+        if(dirty){syncDurumGuncelle('syncing','Yeni kayıtlar eşitleniyor...');v18Request(250);}
+        else {const el=document.getElementById('syncMetin');if(el)el.title='Canlı bulut eşitlemesi';
+            syncDurumGuncelle('', (v18HasRecovery ? 'Eşitlendi · Kurtarma arşivi var' : 'Canlı eşitlendi · '+saatStr()));}
     };
     const run=v13Sync.catch(()=>{}).then(task); v13Sync=run;
     v15Pending={uid,run};
-    run.then(()=>{if(v15Pending?.run===run)v15Pending=null;},e=>{
+    run.then(()=>{if(v15Pending?.run===run)v15Pending=null;if(v18Again){v18Again=false;v18Request();}},e=>{
         if(v15Pending?.run===run)v15Pending=null;
         console.warn(e);
         if(mevcutKullanici?.uid!==uid)return;
-        syncDurumGuncelle('local','Yerel kayıt korundu · eşitleme bekliyor');
+        v18Error(e);
+        v18Again=false;
         clearTimeout(v15Retry);
-        v15Retry=setTimeout(()=>{if(mevcutKullanici?.uid===uid&&navigator.onLine)verileriBulutaYedekle().catch(()=>{});},15000);
+        v15Retry=setTimeout(()=>{if(mevcutKullanici?.uid===uid&&navigator.onLine)verileriBulutaYedekle().catch(()=>{});},/changed; retry/i.test(String(e?.message))?750:15000);
     });
     return run;
 }
@@ -365,7 +463,7 @@ async function verileriBuluttanCek(uid) {
         v131Start();
     }
 }
-setInterval(()=>{if(uygulamaYuklendiMi&&navigator.onLine&&mevcutKullanici) verileriBulutaYedekle().catch(()=>{});},60000);
+setInterval(()=>{if(uygulamaYuklendiMi&&navigator.onLine&&mevcutKullanici) verileriBulutaYedekle().catch(()=>{});},15000);
 window.addEventListener('focus',()=>{if(uygulamaYuklendiMi&&navigator.onLine&&mevcutKullanici) verileriBulutaYedekle().catch(()=>{});});
 
 function escapeHTML(str) {
