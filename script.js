@@ -571,6 +571,9 @@ function yemFiyatAlaniniCiz() {
             <input type="number" step="0.05" id="yemFiyat_${safeId}" value="${fiyatVal}" placeholder="TL/kg">
             <div style="font-size:10px; color:var(--text-soft); margin-top:4px;">HP %${hpVal} · ME ${meVal} · KM %${kmVal}</div>
         `;
+        let besinBtn = document.createElement('button');
+        besinBtn.type = 'button'; besinBtn.className = 'btn-pill'; besinBtn.textContent = 'Besin değerlerini düzenle';
+        besinBtn.addEventListener('click', () => yemBesinDuzenle(y)); kart.appendChild(besinBtn);
         let inp = kart.querySelector('input');
         inp.addEventListener('input', () => yemFiyatDegisti(safeId, inp.value));
 
@@ -585,6 +588,24 @@ function yemFiyatAlaniniCiz() {
         }
         alan.appendChild(kart);
     });
+}
+
+function yemBesinDuzenle(y) {
+    const esas = prompt('HP ve ME esası: km (kuru madde) veya yas (etiket / doğal yem)', y.besinEsas || 'km');
+    if (esas === null) return;
+    if (!['km','yas'].includes(esas)) return alert('km veya yas girin.');
+    const yeni = {besinEsas:esas};
+    for (const [k,ad,max,zorunlu] of [['km','Kuru madde %',100,true],['hp','Ham protein %',100,true],['me','ME Mcal/kg (2700 kcal = 2.7 Mcal)',5,true],['ndf','NDF % KM',100,false],['adf','ADF % KM',100,false],['nisasta','Nişasta % KM',100,false],['ca','Kalsiyum % KM',100,false],['fosfor','Fosfor % KM',100,false]]) {
+        const v = prompt(ad + (zorunlu?'':' (bilinmiyorsa boş bırakın)'), y[k] ?? '');
+        if (v === null) return;
+        if (!v.trim() && !zorunlu) { yeni[k] = null; continue; }
+        const n = Number(v.replace(',','.'));
+        if (!v.trim() || !Number.isFinite(n) || n < 0 || n > max || (k==='km' && n===0)) return alert('Geçersiz değer: '+ad);
+        yeni[k] = n;
+    }
+    Object.assign(y,yeni);
+    localStorage.setItem(APP_PREFIX+'dinamikYemler',JSON.stringify(yemListesi));
+    yemFiyatAlaniniCiz(); hesapla(); bulutaYedekleZamanla();
 }
 
 function yemFiyatDegisti(yemId, val) {
@@ -1880,7 +1901,7 @@ function hesapla() {
             ustUyariHTML += `<div class="uyari-kirmizi" style="margin-top:0; margin-bottom:8px;">İlaç Arınma Kilidi: <strong>${escapeHTML(a.ilac)}</strong> için <strong>${a.kalan} gün</strong> kaldı (Bitiş: ${a.bitis}). Kesim önerilmez.</div>`;
         });
         if (p_aktif && ckg >= 480) {
-            ustUyariHTML += `<div class="uyari-mavi" style="margin-top:0; margin-bottom:8px;">Rasyon Geçiş Bildirimi (480+ kg): Besi bitirme dönemindesiniz; enerjiyi yüksek, proteini %12 bandında tutun.</div>`;
+            ustUyariHTML += `<div class="uyari-mavi" style="margin-top:0; margin-bottom:8px;">Rasyon Geçiş Bildirimi (480+ kg): Besi bitirme dönemindesiniz; protein ve enerji ihtiyacını günlük artış hedefiyle değerlendirin.</div>`;
         } else if (p_aktif && ckg >= 420) {
             ustUyariHTML += `<div class="uyari-mavi" style="margin-top:0; margin-bottom:8px;">Rasyon Geçiş Bildirimi (420+ kg): Geliştirme/bitirme geçiş kilosuna ulaşıldı; protein/enerji oranını gözden geçirin.</div>`;
         }
@@ -1890,7 +1911,9 @@ function hesapla() {
         // Hayvan başı yemlerden patok toplamını hesapla
         let hb_maliyet = 0;
         let kesifKilo_hb = 0, kabaKilo_hb = 0;
-        let kesifHPToplam = 0, kesifMEToplam = 0;
+        let kesifHPToplam = 0, kesifMEToplam = 0, kesifSafKM = 0;
+        let toplamHP = 0, toplamME = 0, eksikBesin = false;
+        let mineraller = {ndf:0, adf:0, nisasta:0, ca:0, fosfor:0}, eksikMineral = {};
         let kesifKM = 0, kabaKM = 0;
         let patokToplamDetay = [];
         let samanHaricPatokKg = 0;
@@ -1906,7 +1929,17 @@ function hesapla() {
 
             if (hbKg > 0) {
                 patokToplamDetay.push(`${escapeHTML(y.ad)}: <strong>${patokKg.toFixed(2)} kg</strong> (${hbKg.toFixed(2)} kg/baş)`);
-                let kmOran = (y.km || 88) / 100;
+                let kmOran = Number(y.km) / 100;
+                if (!(kmOran > 0 && kmOran <= 1)) { eksikBesin = true; kmOran = 0.88; }
+                const kmKg = hbKg * kmOran;
+                const katsayi = y.besinEsas === 'yas' ? hbKg : kmKg;
+                if (y.hp == null || y.me == null || !Number.isFinite(Number(y.hp)) || !Number.isFinite(Number(y.me))) eksikBesin = true;
+                toplamHP += katsayi * (Number(y.hp)||0);
+                toplamME += katsayi * (Number(y.me)||0);
+                for (const k of Object.keys(mineraller)) {
+                    if (y[k] == null || y[k] === '' || !Number.isFinite(Number(y[k]))) eksikMineral[k] = true;
+                    else mineraller[k] += kmKg * Number(y[k]);
+                }
                 if (y.tip === 'kaba') {
                     kabaKilo_hb += hbKg;
                     kabaKM += hbKg * kmOran;
@@ -1914,8 +1947,9 @@ function hesapla() {
                     kesifKM += hbKg * kmOran;
                     if (y.tip === 'kesif') {
                         kesifKilo_hb += hbKg;
-                        kesifHPToplam += hbKg * (y.hp || 0);
-                        kesifMEToplam += hbKg * (y.me || 0);
+                        kesifSafKM += kmKg;
+                        kesifHPToplam += katsayi * (Number(y.hp)||0);
+                        kesifMEToplam += katsayi * (Number(y.me)||0);
                     }
                 }
             }
@@ -1932,8 +1966,8 @@ function hesapla() {
         let pt_maliyet = hb_maliyet * Math.max(0, s);
         if (p_aktif) genelGider += pt_maliyet;
 
-        let rasyonHP = kesifKilo_hb > 0 ? (kesifHPToplam / kesifKilo_hb) : 0;
-        let rasyonME = kesifKilo_hb > 0 ? (kesifMEToplam / kesifKilo_hb) : 0;
+        let rasyonHP = kesifSafKM > 0 ? (kesifHPToplam / kesifSafKM) : 0;
+        let rasyonME = kesifSafKM > 0 ? (kesifMEToplam / kesifSafKM) : 0;
         let toplamKM = kesifKM + kabaKM;
 
         // Asidoz ve KMT
@@ -1943,9 +1977,9 @@ function hesapla() {
             if (kabaOrani < 15) {
                 asidozKmtHTML += `<div class="uyari-kirmizi">Asidoz Riski: Kuru maddede kaba yem oranı %${kabaOrani.toFixed(1)} (En az %15–20 olmalı).</div>`;
             } else if (kabaOrani < 20) {
-                asidozKmtHTML += `<div class="uyari-sari">Kaba Yem Sınırda (%${kabaOrani.toFixed(1)}): Tampon/soda desteğine dikkat edin.</div>`;
+                asidozKmtHTML += `<div class="uyari-sari">Kaba Yem Sınırda (%${kabaOrani.toFixed(1)}): Nişasta, etkin lif ve yem geçişini kontrol edin.</div>`;
             } else {
-                asidozKmtHTML += `<div class="uyari-yesil">Kaba / Kesif Dengesi Uygun: %${kabaOrani.toFixed(1)} Kaba · %${(100 - kabaOrani).toFixed(1)} Kesif</div>`;
+                asidozKmtHTML += `<div class="uyari-yesil">Kaba yem oranı (tek başına güvenlik göstergesi değildir): %${kabaOrani.toFixed(1)} Kaba · %${(100 - kabaOrani).toFixed(1)} Kesif</div>`;
             }
 
             if (ckg > 0) {
@@ -1955,19 +1989,30 @@ function hesapla() {
                 if (kmtYuzde < 2.0) {
                     asidozKmtHTML += `<div class="uyari-sari">KMT Düşük: ${toplamKM.toFixed(2)} kg/gün (%${kmtYuzde.toFixed(2)} · İdeal: ${idealMin}–${idealMax} kg)</div>`;
                 } else if (kmtYuzde > 2.7) {
-                    asidozKmtHTML += `<div class="uyari-kirmizi">Yüksek KMT / İsraf Riski: ${toplamKM.toFixed(2)} kg/gün (%${kmtYuzde.toFixed(2)} · İdeal: ${idealMin}–${idealMax} kg)</div>`;
+                    asidozKmtHTML += `<div class="uyari-kirmizi">KMT referansın üzerinde: ${toplamKM.toFixed(2)} kg/gün (%${kmtYuzde.toFixed(2)} · İdeal: ${idealMin}–${idealMax} kg)</div>`;
                 } else {
-                    asidozKmtHTML += `<div class="uyari-yesil">Kuru Madde (KMT) İdeal: ${toplamKM.toFixed(2)} kg/gün (Canlı ağırlığın %${kmtYuzde.toFixed(2)}'i)</div>`;
+                    asidozKmtHTML += `<div class="uyari-yesil">Kuru Madde (KMT) referans aralıkta: ${toplamKM.toFixed(2)} kg/gün (Canlı ağırlığın %${kmtYuzde.toFixed(2)}'i)</div>`;
                 }
             }
         }
 
-        let oneriHP = 12.0, oneriME = 2.90;
-        if (ckg > 0) {
-            if      (ckg < 250) { oneriHP = 15.0; oneriME = 2.60; }
-            else if (ckg < 350) { oneriHP = 14.0; oneriME = 2.70; }
-            else if (ckg < 450) { oneriHP = 13.0; oneriME = 2.80; }
-        }
+        const toplamRasyonHP = toplamKM > 0 ? toplamHP / toplamKM : 0;
+        const toplamRasyonME = toplamKM > 0 ? toplamME / toplamKM : 0;
+        // Tarama modeli: NRC tipi net enerji denklemleri; standart ergin ağırlık varsayımı.
+        const sbw = ckg * 0.96;
+        const gain = artis * 0.956;
+        const nem = 0.077 * Math.pow(sbw, 0.75);
+        const neg = 0.0557 * Math.pow(sbw, 0.75) * Math.pow(gain, 1.097);
+        const me = toplamRasyonME;
+        const em = 1.37*me - 0.138*me*me + 0.0105*me**3 - 1.12;
+        const eg = 1.42*me - 0.174*me*me + 0.0122*me**3 - 1.65;
+        const enerjiHedef = ckg > 0 && artis > 0 && me >= 1.8 && me <= 3.5 && em > 0 && eg > 0 ? (nem/em + neg/eg)*me : null;
+        const hpHedef = ckg >= 200 && ckg <= 650 && artis >= 0.5 && artis <= 2 ? (490 + 1.1*ckg + 420*(artis-0.9)) : null;
+        const fmt = (v,n=2) => Number(v).toFixed(n);
+        const fark = (alinan, hedef, birim) => hedef === null ? 'Hedef hesaplanamadı' : `Tahmini hedef ${fmt(hedef,1)} ${birim} · ${alinan < hedef ? 'Açık' : 'Hedef üstü'} ${fmt(Math.abs(alinan-hedef),1)} ${birim}`;
+        const besinAnaliz = toplamKM > 0 ? `<div class="deger-kutu">Toplam rasyon (KM): HP %${fmt(toplamRasyonHP,1)} · ME ${fmt(me)} Mcal/kg KM<br>Günlük sunulan HP: ${fmt(toplamHP*10,0)} g/baş · ME: ${fmt(toplamME)} Mcal/baş</div>
+        <div class="oneri-kutu">${eksikBesin ? 'Besin verisi eksik; hedef karşılaştırması yapılamaz.' : `HP: ${fark(toplamHP*10,hpHedef,'g/gün')}<br>ME: ${fark(toplamME,enerjiHedef,'Mcal/gün')}`}<br>Yaklaşık tarama modeli; ergin ağırlık, çevre ve protein kullanılabilirliği doğrulanmadı. Yem değerleri analizle doğrulanmalıdır.</div>
+        <div class="deger-kutu">${Object.entries(mineraller).map(([k,v])=>`${({ndf:'NDF',adf:'ADF',nisasta:'Nişasta',ca:'Ca',fosfor:'P'})[k]}: ${eksikMineral[k]?'Veri eksik':'%'+fmt(v/toplamKM)}`).join(' · ')}<br>Asidoz değerlendirmesi için etkin lif, adaptasyon ve yemleme düzeni de gerekir.</div>` : '';
 
         let kesimMetni = "";
         if (ckg > 0 && hkg > 0) {
@@ -1994,8 +2039,8 @@ function hesapla() {
                         <strong>Patok Günlük Toplam Yem (${s} Baş):</strong><br>
                         ${patokToplamDetay.length > 0 ? patokToplamDetay.join(' · ') : 'Yem girilmedi'}
                     </div>
-                    <div class="deger-kutu">Kesif Rasyon → HP: %${rasyonHP.toFixed(1)} · ME: ${rasyonME.toFixed(2)} Mcal</div>
-                    ${ckg > 0 ? `<div class="oneri-kutu">Önerilen Hedef → HP: %${oneriHP.toFixed(1)} · ME: ${oneriME.toFixed(2)} Mcal</div>` : ''}
+                    <div class="deger-kutu">Kesif Rasyon → HP: %${rasyonHP.toFixed(1)} · ME: ${rasyonME.toFixed(2)} Mcal/kg KM</div>
+                    ${besinAnaliz}
                     ${asidozKmtHTML}
                     ${kesimMetni}
                 `;
@@ -2708,7 +2753,7 @@ function patokWhatsAppPaylas(pId) {
         `• Hayvan: ${p.sayi} Baş (Ort. ${p.kg.toFixed(1)} kg)\n` +
         `• İçerideki Süre: ${p.iceridekiGun} Gün\n` +
         `• Günlük Yem: ${p.hbMaliyet.toFixed(2)} ₺/baş (Toplam: ${p.ptMaliyet.toFixed(0)} ₺/gün)\n` +
-        `• Rasyon: HP %${p.rasyonHP.toFixed(1)} | ME ${p.rasyonME.toFixed(2)} | KMT ${p.toplamKM.toFixed(2)} kg\n` +
+        `• Rasyon: Kesif HP %${p.rasyonHP.toFixed(1)} | ME ${p.rasyonME.toFixed(2)} | KMT ${p.toplamKM.toFixed(2)} kg\n` +
         `• Net Satılabilir Et: ${p.netEtKg.toFixed(1)} kg\n` +
         `• Güncel Maliyet: ${paraFormat(p.guncelMaliyet)} ₺/baş\n` +
         `• Başabaş Kesim Fiyatı: ${p.basabasFiyat.toFixed(2)} TL/kg\n` +
@@ -2731,7 +2776,7 @@ function patokPdfYazdir(pId) {
             <tr><td style="padding:8px; border:1px solid #ccc;"><strong>Mevcut / Hedef Canlı Kilo</strong></td><td style="padding:8px; border:1px solid #ccc;">${p.kg.toFixed(1)} kg / ${p.hedef || '-'} kg</td></tr>
             <tr><td style="padding:8px; border:1px solid #ccc;"><strong>İçerideki Süre</strong></td><td style="padding:8px; border:1px solid #ccc;">${p.iceridekiGun} Gün</td></tr>
             <tr><td style="padding:8px; border:1px solid #ccc;"><strong>Günlük Yem Maliyeti</strong></td><td style="padding:8px; border:1px solid #ccc;">${p.hbMaliyet.toFixed(2)} ₺/baş (Patok: ${p.ptMaliyet.toFixed(2)} ₺/gün)</td></tr>
-            <tr><td style="padding:8px; border:1px solid #ccc;"><strong>Rasyon Değerleri</strong></td><td style="padding:8px; border:1px solid #ccc;">HP %${p.rasyonHP.toFixed(1)} · ME ${p.rasyonME.toFixed(2)} Mcal · KMT ${p.toplamKM.toFixed(2)} kg</td></tr>
+            <tr><td style="padding:8px; border:1px solid #ccc;"><strong>Rasyon Değerleri</strong></td><td style="padding:8px; border:1px solid #ccc;">Kesif HP %${p.rasyonHP.toFixed(1)} · ME ${p.rasyonME.toFixed(2)} Mcal/kg KM · KMT ${p.toplamKM.toFixed(2)} kg</td></tr>
             <tr><td style="padding:8px; border:1px solid #ccc;"><strong>Net Satılabilir Karkas</strong></td><td style="padding:8px; border:1px solid #ccc;">${p.netEtKg.toFixed(1)} kg (Değer: ${paraFormat(p.netSatisDegeri)} ₺)</td></tr>
             <tr><td style="padding:8px; border:1px solid #ccc;"><strong>Güncel Toplam Maliyet</strong></td><td style="padding:8px; border:1px solid #ccc;">${paraFormat(p.guncelMaliyet)} ₺/baş</td></tr>
             <tr><td style="padding:8px; border:1px solid #ccc;"><strong>Başabaş Kesim Fiyatı</strong></td><td style="padding:8px; border:1px solid #ccc;"><strong>${p.basabasFiyat.toFixed(2)} TL/kg</strong></td></tr>
