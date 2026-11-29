@@ -85,3 +85,6 @@ Patok yem girişleri günlük toplam kg olarak saklanır. Eski kg/baş kayıtlar
 
 ## V22 – Rasyon analizi
 HP/ME varsayılanları kuru madde esaslı tahmin olarak yorumlanır; eski kayıtların etikete göre girilmiş olması halinde yem kartından `yas` seçilmelidir. Toplam rasyon katkılar dahil hesaplanır. Günlük değerler sunulan yem miktarıdır, gerçek tüketim değildir. HP hedefi yaklaşık doğrusal tarama, enerji hedefi NRC tipi net enerji denklemlerine dayalı basitleştirilmiş modeldir; doğrulanmış NASEM uygulaması değildir. NDF/ADF/nişasta/Ca/P kullanıcı verisi gerektirir. Soğuk stres ve ırk düzeltmeleri uygulanmamıştır. Varsayılan yem tablosu laboratuvarla doğrulanmamıştır.
+
+## V23 – Akıllı rasyon önerisi
+Mevcut pozitif miktarlı yemlerle, yaklaşık V22 ihtiyaç modeli ve %20 kaba yem KM tarama sınırı kullanılarak yerel arama yapılır. Her yem mevcut miktarın %70–130 aralığında tutulur; saman sabitlenebilir. Stok modu diğer aktif besi patoklarının bir günlük planını düşer; damızlık rezervlerini kapsamaz. Küresel optimum veya tam NASEM doğrulaması değildir. Nişasta, etkin lif ve mineraller optimizasyon kısıtı değildir. Uzman doğrulaması ve kademeli geçiş gereklidir. Öneriyi kaydetmek günlük planı değiştirir, gerçek tüketim kaydı oluşturmaz.
