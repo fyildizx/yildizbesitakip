@@ -6,7 +6,7 @@
     <title>Yıldız Çiftlik Yönetim Sistemi</title>
     <link rel="manifest" href="manifest.json">
     <meta name="theme-color" content="#0f172a">
-    <link rel="stylesheet" href="style.css?v=23">
+    <link rel="stylesheet" href="style.css?v=21">
 </head>
 <body>
 
@@ -497,11 +497,11 @@
             <summary>Besin Değerlerini Düzenle (İsteğe Bağlı)</summary>
             <div class="yem-gelismis-ic">
                 <div class="uclu-grup" style="margin-bottom:4px;">
-                    <div class="form-group"><label>Ham Protein (% KM)</label><input type="number" id="yemModal_hp" step="0.1" value="12"></div>
-                    <div class="form-group"><label>Enerji (ME, Mcal/kg KM)</label><input type="number" id="yemModal_me" step="0.05" value="2.7"></div>
+                    <div class="form-group"><label>Ham Protein (%)</label><input type="number" id="yemModal_hp" step="0.1" value="12"></div>
+                    <div class="form-group"><label>Enerji (ME)</label><input type="number" id="yemModal_me" step="0.05" value="2.7"></div>
                     <div class="form-group"><label>Kuru Madde (%)</label><input type="number" id="yemModal_km" step="1" value="88"></div>
                 </div>
-                <div style="font-size:10.5px; color:var(--text-soft);">Varsayılan değerler tahminidir; kuru madde esasındadır. Etiket değerleri için ekledikten sonra Besin değerlerini düzenle seçeneğini kullanın.</div>
+                <div style="font-size:10.5px; color:var(--text-soft);">Bilmiyorsanız dokunmayın; seçilen yemin standart değerleri otomatik kullanılır.</div>
             </div>
         </details>
 
@@ -620,8 +620,7 @@
 
 <script src="offline-store.js"> </script>
 <script src="besi-core.js"></script>
-<script src="ration-advisor.js"></script>
-<script src="script.js?v=23"></script>
+<script src="script.js?v=21"></script>
 
 <script>
   if ('serviceWorker' in navigator) {
