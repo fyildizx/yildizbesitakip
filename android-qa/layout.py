@@ -15,8 +15,8 @@ with sync_playwright() as pw:
     errors=[]
     pg.on('pageerror',lambda e:errors.append(str(e)))
     pg.route('**/*',handler)
-    pg.add_init_script("""() => {
-        if(!localStorage.getItem('isletmeListesi')){
+    pg.add_init_script("""{
+        if(location.hostname==="127.0.0.1" && !localStorage.getItem('isletmeListesi')){
           localStorage.setItem('isletmeListesi',JSON.stringify([
            {id:'1',ad:'Çınar Çiftliği',tur:'besi'},{id:'2',ad:'Yeşil Vadi',tur:'besi'}]));
           localStorage.setItem('aktifIsletmeId','1');
@@ -32,6 +32,7 @@ with sync_playwright() as pw:
         gelistiriciGiris();
     }""")
     pg.wait_for_timeout(400)
+    pg.screenshot(path="start.png")
     pg.evaluate("""() => {
         if(document.getElementById('headerIsletmeAdi').innerText!=='Çınar Çiftliği')throw Error('initial farm');
         document.getElementById('syncMetin').innerText='Eşitlendi · Kurtarma arşivi var';
