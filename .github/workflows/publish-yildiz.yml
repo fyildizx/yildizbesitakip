@@ -24,6 +24,13 @@ jobs:
           pip install --quiet playwright==1.52.0
           unzip -q Yildiz-Ciftlik.apk 'assets/web/*'
           python layout.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PhonePreviews
+          path: |
+            android-release/main-412.png
+            android-release/farms-412.png
+          retention-days: 1
   publish:
     needs: layout
     permissions:

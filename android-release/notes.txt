@@ -1,3 +1,3 @@
-Üst menü ve alt sekmeler artık telefonun durum ve gezinme çubuklarına göre yerleşiyor. Klavye açıldığında ve ekran döndüğünde görünür alan yeniden hesaplanıyor. Dar ekranlarda düğme yerleşimi düzenlendi.
+Çiftlik değiştir düğmesi büyütüldü. Çiftlik listesi, patok seçimi ve yem girişleri yenilendi.
 
-Mevcut uygulamayı silmeden APK dosyasını açıp Güncelle düğmesine dokun.
+Bu sürümü mevcut uygulamanı kaldırmadan kur. Sonraki güncellemeler uygulama içinde indirilecek. İlk kullanımda Android, Yıldız Çiftlik için yükleme izni isteyebilir.
