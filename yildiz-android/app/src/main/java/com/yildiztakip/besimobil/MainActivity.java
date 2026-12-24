@@ -99,6 +99,7 @@ public final class MainActivity extends Activity {
         });
         setContentView(web);
         web.loadUrl(START);
+        checkUpdates(false);
     }
 
     private WebResourceResponse asset(Uri uri){
@@ -117,6 +118,9 @@ public final class MainActivity extends Activity {
         try{
             JSONObject request=new JSONObject(message);
             switch(request.getString("action")){
+                case "update":
+                    checkUpdates(true);
+                    break;
                 case "google":
                     String id=request.getString("id");
                     if(id.matches("[a-fA-F0-9-]{36}"))google(p,id);
@@ -136,6 +140,50 @@ public final class MainActivity extends Activity {
                     break;
             }
         }catch(Exception ex){download=null;note("İşlem tamamlanamadı.");}
+    }
+
+    private boolean checking, showResult;
+    private void checkUpdates(boolean manual) {
+        if(manual){
+            showResult=true;
+            note("Güncellemeler kontrol ediliyor…");
+        }
+        if(checking)return;
+        checking=true;
+        new Thread(()->{
+            try {
+                String installed=getPackageManager().getPackageInfo(getPackageName(),0).versionName;
+                Release next=Release.latest(installed);
+                main.post(()->finishUpdateCheck(installed,next));
+            } catch(Exception e){
+                main.post(()->finishUpdateCheck(null,null));
+            }
+        },"release-check").start();
+    }
+
+    private void finishUpdateCheck(String installed, Release next) {
+        checking=false;
+        boolean manual=showResult;
+        showResult=false;
+        if(isFinishing() || isDestroyed())return;
+        if(next==null){
+            if(manual)note(installed==null?"Sürüm kontrol edilemedi. Daha sonra tekrar dene.":
+                "Yıldız Çiftlik "+installed+" güncel.");
+            return;
+        }
+        String info="Yüklü sürüm  "+installed+"\nYeni sürüm  "+next.version;
+        if(!next.notes.isEmpty())info+="\n\n"+next.notes;
+        info+="\n\nİndirme tamamlandığında APK dosyasını aç ve Güncelle’ye dokun.";
+        new android.app.AlertDialog.Builder(this)
+            .setTitle("Yeni güncelleme mevcut")
+            .setMessage(info)
+            .setNegativeButton("Daha sonra",null)
+            .setPositiveButton("Şimdi indir",(dialog,which)->{
+                try {
+                    startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse(next.url))
+                        .addCategory(Intent.CATEGORY_BROWSABLE));
+                } catch(Exception e){note("İndirme için tarayıcı açılamadı.");}
+            }).show();
     }
 
     private String readClientId() throws java.io.IOException {
