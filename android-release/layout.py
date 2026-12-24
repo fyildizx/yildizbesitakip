@@ -28,7 +28,7 @@ with sync_playwright() as pw:
     }""")
     for w,h in [(412,810),(320,540),(360,640),(390,740),(430,860),(640,288),(412,360)]:
         pg.set_viewport_size({'width':w,'height':h})
-        pg.wait_for_timeout(150)
+        pg.wait_for_timeout(450)  # let the previous tap's 200 ms press transition finish
         m=pg.evaluate("""() => {
           const q=s=>document.querySelector(s);
           const controls=[q('#btnBildirimZili'),q('#menuToggle'),...document.querySelectorAll('#besiModulu>.sekme-menu>button')];

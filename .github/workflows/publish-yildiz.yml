@@ -2,7 +2,7 @@ name: Publish verified Android APK
 on:
   push:
     branches: ['yildiz-android-121']
-    paths: ['android-release/version.txt', '.github/workflows/publish-yildiz.yml']
+    paths: ['android-release/version.txt', 'android-release/layout.py', 'android-release/Yildiz-Ciftlik.apk', '.github/workflows/publish-yildiz.yml']
 permissions:
   contents: read
 concurrency: yildiz-android-release
