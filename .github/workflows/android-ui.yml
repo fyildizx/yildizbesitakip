@@ -1,0 +1,39 @@
+name: Android UI and calculation tests
+on:
+  push:
+    branches: ['yildiz-android-121']
+    paths: ['android-ui/**', '.github/workflows/android-ui.yml']
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            android-release
+            android-ui
+      - name: Assemble offline test fixture
+        run: |
+          unzip -q android-release/Yildiz-Ciftlik.apk 'assets/web/*'
+          cp -R android-ui/web/. assets/web/
+          node --test assets/web/tests/*.cjs
+      - name: Test phone layout and taps
+        run: |
+          python3 -m venv "$RUNNER_TEMP/venv"
+          source "$RUNNER_TEMP/venv/bin/activate"
+          pip install --quiet playwright==1.52.0
+          python android-ui/layout.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: PhonePreviews
+          path: |
+            main-*.png
+            farms-412.png
+            start.png
+            qa-*.png
+          retention-days: 1
