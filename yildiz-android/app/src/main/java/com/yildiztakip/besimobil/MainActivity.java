@@ -13,6 +13,9 @@ import android.print.PrintAttributes;
 import android.print.PrintManager;
 import android.util.Base64;
 import android.view.WindowInsets;
+import android.view.WindowInsetsController;
+import android.view.View;
+import android.widget.FrameLayout;
 import android.webkit.*;
 import android.widget.Toast;
 import androidx.credentials.Credential;
@@ -54,13 +57,6 @@ public final class MainActivity extends Activity {
         settings.setAllowContentAccess(false);
         settings.setAllowFileAccess(false);
         settings.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
-        if(Build.VERSION.SDK_INT>=35){
-            web.setOnApplyWindowInsetsListener((view,insets)->{
-                android.graphics.Insets bars=insets.getInsets(WindowInsets.Type.systemBars()|WindowInsets.Type.displayCutout()|WindowInsets.Type.ime());
-                view.setPadding(bars.left,bars.top,bars.right,bars.bottom);
-                return insets;
-            });
-        }
         web.setWebViewClient(new WebViewClient(){
             @Override public WebResourceResponse shouldInterceptRequest(WebView v,WebResourceRequest request){
                 return asset(request.getUrl());
@@ -97,9 +93,39 @@ public final class MainActivity extends Activity {
                 return true;
             }
         });
-        setContentView(web);
+        if (Build.VERSION.SDK_INT >= 30) {
+            getWindow().setDecorFitsSystemWindows(false);
+            FrameLayout frame = safeFrame(web);
+            setContentView(frame);
+            WindowInsetsController controller = getWindow().getInsetsController();
+            if (controller != null) {
+                controller.setSystemBarsAppearance(0, WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS
+                    | WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS);
+            }
+            frame.requestApplyInsets();
+        } else {
+            // On earlier versions the decor already fits the system bars.
+            setContentView(web);
+        }
         web.loadUrl(START);
         checkUpdates(false);
+    }
+
+    // WebView content ignores View padding. Resize its actual viewport instead.
+    @android.annotation.TargetApi(30)
+    static FrameLayout safeFrame(View child) {
+        FrameLayout frame = new FrameLayout(child.getContext());
+        frame.setBackgroundColor(Color.rgb(16,61,53));
+        frame.addView(child, new FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+        frame.setOnApplyWindowInsetsListener((v, insets) -> {
+            android.graphics.Insets safe = insets.getInsets(WindowInsets.Type.systemBars()
+                    | WindowInsets.Type.displayCutout() | WindowInsets.Type.ime());
+            v.setPadding(safe.left, safe.top, safe.right, safe.bottom);
+            // The page and its fixed navigation now fit entirely inside the safe area.
+            return WindowInsets.CONSUMED;
+        });
+        return frame;
     }
 
     private WebResourceResponse asset(Uri uri){
