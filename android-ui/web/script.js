@@ -532,6 +532,9 @@ function yemFiyatAlaniniCiz() {
         `;
         let inp = kart.querySelector('input');
         inp.addEventListener('input', () => yemFiyatDegisti(safeId, inp.value));
+        inp.addEventListener('change', () => {
+            if(stokSayi(inp.value)===null){inp.value=y.fiyat;alert('Geçersiz fiyat. Önceki değer korundu.');}
+        });
 
         if (yemListesi.length > 1) {
             let silBtn = document.createElement('button');
@@ -729,11 +732,13 @@ function yeniYemKaydet() {
     }
 
     let tip = document.getElementById('yemModal_tip').value;
-    let fiyatKg = parseFloat(yemModalKgFiyatHesapla().toFixed(2));
+    let fiyatKg = yemModalKgFiyatHesapla();
     let hp = parseFloat(document.getElementById('yemModal_hp').value) || 0;
     let me = parseFloat(document.getElementById('yemModal_me').value) || 0;
     let km = parseFloat(document.getElementById('yemModal_km').value) || 88;
 
+    if(!Number.isFinite(fiyatKg)||fiyatKg<0 || hp<0||hp>100||me<0||km>100||km<=0||document.getElementById('yemModal_km').value==='0')return alert('Fiyat, protein, enerji ve kuru madde değerlerini kontrol edin.');
+    if(yemListesi.some(y=>y.ad.trim().toLocaleLowerCase('tr-TR')===ad.trim().toLocaleLowerCase('tr-TR')))return alert('Bu yem zaten var. Farklı bir ad seçin.');
     let yeniId = 'yem_' + Date.now();
     const secilenBirim = document.getElementById('yemModal_birim').value;
     yemListesi.push({ id: yeniId, ad: ad.slice(0, 60), tip, fiyat: fiyatKg, hp, me, km, sabit: false, ...(secilenBirim === 'torba50' || secilenBirim === 'torba40' ? {torbaKg: Number(secilenBirim.slice(5))} : {}) });
@@ -755,6 +760,7 @@ function ozelYemSil(yemId) {
         return;
     }
     let y = yemListesi.find(item => item.id === yemId);
+    if(y && (stokKg(y)>0 || v21Read('v21Rations').some(r=>Number(r.items?.[yemId])>0) || Array.from({length:patokSayisi},(_,i)=>i+1).some(p=>patokYemToplam(p,yemId)>0)))return alert('Stokta veya günlük planda bulunan yem silinemez. Önce miktarları kontrol edin.');
     let yemAdi = y ? y.ad : 'Bu yem';
     if (!confirm(yemAdi + " kalemini listeden silmek istediğinize emin misiniz?")) return;
     yemListesi = yemListesi.filter(item => item.id !== yemId);
@@ -1061,7 +1067,7 @@ function yedekVerisiniDogrula(veri, esnekMod = false) {
 
     const temizVeri = {};
     for (const key of anahtarlar) {
-        if (!IZINLI_KEY_PREFIXLER.some(prefix => key.startsWith(prefix))) continue;
+        if (!key.startsWith('isletme_') && !['isletmeListesi','aktifIsletmeId','favoriIsletmeId'].includes(key)) continue;
         if (!/^[a-zA-Z0-9_\-]+$/.test(key)) {
             if (esnekMod) continue;
             return { gecerli: false, hata: 'Geçersiz anahtar adı tespit edildi.' };
@@ -1072,10 +1078,12 @@ function yedekVerisiniDogrula(veri, esnekMod = false) {
             return { gecerli: false, hata: 'Bozuk veya aşırı büyük veri alanı: ' + key };
         }
 
+        if(/_patokSayisi$/.test(key) && (!/^[1-9]\d*$/.test(val)|| Number(val)>1000))return {gecerli:false,hata:'Geçersiz patok sayısı.'};
+        if(/_p\d+_sayi$/.test(key)&&(!Number.isSafeInteger(Number(val))||Number(val)<0))return {gecerli:false,hata:'Hayvan sayısı geçersiz.'};
         // JSON dizi olması gereken alanları doğrula
         const diziMi = key === 'isletmeListesi' ||
             JSON_DIZI_ANAHTAR_SONEKLERI.some(s => key.endsWith('_' + s)) ||
-            /_tartim_p\d+$/.test(key) || /_kupeler_p\d+$/.test(key);
+            /_(tartim|kupeler|fcrKapali|fcrHareket)_p\d+$/.test(key);
 
         if (diziMi) {
             let parsed;
@@ -1087,6 +1095,9 @@ function yedekVerisiniDogrula(veri, esnekMod = false) {
                 if (esnekMod) continue;
                 return { gecerli: false, hata: 'Beklenen liste formatı bozuk: ' + key };
             }
+            if(/_fcr(Kapali|Hareket)_p\d+$/.test(key)){
+                if(parsed.some(x=>!v20TarihGecerli(x)))return {gecerli:false,hata:'Geçersiz günlük kayıt.'};
+            }else if(parsed.some(r=>!r || typeof r!=='object' || Array.isArray(r)))return {gecerli:false,hata:'Eksik liste kaydı.'};
             if (key === 'isletmeListesi') {
                 const gecerliIsletmeler = parsed.filter(i => i && typeof i.id === 'string' && /^[a-zA-Z0-9_\-]+$/.test(i.id) && typeof i.ad === 'string' && i.ad.trim().length > 0);
                 if (gecerliIsletmeler.length === 0) {
@@ -1114,6 +1125,7 @@ function yedekVerisiniDogrula(veri, esnekMod = false) {
                 continue;
             }
         }
+        if(/_stok_(?!birim_|fiyatBirim_)[A-Za-z0-9_-]+$/.test(key) && val!=='' && stokSayi(val)===null)return {gecerli:false,hata:'Geçersiz stok miktarı.'};
         temizVeri[key] = val;
     }
 
@@ -1123,6 +1135,19 @@ function yedekVerisiniDogrula(veri, esnekMod = false) {
     return { gecerli: true, temizVeri };
 }
 
+function kurtarmaSec(veri){
+    if(!veri || typeof veri!=='object' || Array.isArray(veri))return veri;
+    const kayitlar=Object.values(veri).filter(r=>r && Number.isFinite(r.at) && (r.yerel||r.bulut)).sort((a,b)=>b.at-a.at);
+    if(!kayitlar.length)return veri;
+    const secilen=kayitlar.length===1?1:Number(prompt('Kurtarma kaydının sıra numarasını girin.\n'+kayitlar.slice(0,15).map((r,i)=>(i+1)+'. '+new Date(r.at).toLocaleString('tr-TR')).join('\n'),'1'));
+    if(!Number.isInteger(secilen)||secilen<1||secilen>kayitlar.length)return null;
+    const r=kayitlar[secilen-1];
+    const tip=prompt(new Date(r.at).toLocaleString('tr-TR')+'\n1 · Telefonda kalan kayıtlar\n2 · Buluttaki kayıtlar\nYüklenecek kopyanın numarasını girin.');
+    if(tip===null)return null;
+    const secim=tip==='1'?r.yerel:tip==='2'?r.bulut:null;
+    if(!secim){alert('Geçerli bir kopya seçilmedi.');return null;}
+    return secim;
+}
 function yedekYukle(event) {
     let dosya = event.target.files[0];
     if (!dosya) return;
@@ -1131,21 +1156,33 @@ function yedekYukle(event) {
         event.target.value = '';
         return;
     }
-    if (!confirm("Yedek yüklenecek. Mevcut veriler üzerine yazılacak. Emin misiniz?")) { event.target.value = ''; return; }
+    const uid=mevcutKullanici?.uid;
     let reader = new FileReader();
-    reader.onload = function(e) {
+    reader.onload = async function(e) {
         try {
-            let veri = JSON.parse(e.target.result);
+            const veri=kurtarmaSec(JSON.parse(e.target.result));
+            if(!veri || !uid || uid!==mevcutKullanici?.uid)return;
             let sonuc = yedekVerisiniDogrula(veri, false);
             if (!sonuc.gecerli) {
                 alert("Yedek reddedildi: " + sonuc.hata);
                 return;
             }
-            Object.keys(sonuc.temizVeri).forEach(key => {
-                localStorage.setItem(key, sonuc.temizVeri[key]);
-            });
-            verileriBulutaYedekle();
-            alert("Yedek doğrulandı ve başarıyla yüklendi! Sayfa yenileniyor...");
+            if(!confirm('Yedekten '+Object.keys(sonuc.temizVeri).length+' alan yüklenecek. Aynı alanlardaki mevcut kayıtların üzerine yazılacak. Devam edilsin mi?'))return;
+            const eski=v13Local(), aktif=localStorage.getItem('aktifIsletmeId');
+            await offlineSnapshot(uid+':beforeRestore',eski,localStorage.getItem(v13BaseKey(uid)));
+            if(uid!==mevcutKullanici?.uid || !v13Equal(eski,v13Local()))return alert('Kayıtlar değişti. Yükleme durduruldu.');
+            try{
+                for(const [k,v] of Object.entries(sonuc.temizVeri))localStorage.setItem(k,v);
+            }catch(e){
+                v131Apply(eski);
+                if(aktif===null)localStorage.removeItem('aktifIsletmeId');else localStorage.setItem('aktifIsletmeId',aktif);
+                return alert('Yedek sığmadı. Önceki veriler korundu.');
+            }
+            const yeni=v13Local();
+            try{await promiseTimeout(verileriBulutaYedekle(),10000);}catch(e){console.warn('Yerel yedek eşitleme bekliyor.');}
+            if(uid!==mevcutKullanici?.uid)return;
+            const base=guvenliJsonParse(localStorage.getItem(v13BaseKey(uid)),{});
+            alert(v13Equal(base,yeni)?'Yedek yüklendi ve eşitlendi.':'Yedek telefona yüklendi. Bulut eşitleme durumunu kontrol edin.');
             location.reload();
         } catch(err) {
             alert("Hata: Dosya okunamadı veya geçerli bir JSON yedeği değil!");
@@ -1195,13 +1232,21 @@ function patokMiniSekmeDegistir(pId, tabAdi, btnEl) {
     if (tabAdi === 'kupe') kupeListele(pId);
 }
 
+document.addEventListener('focusin',e=>{
+    if(/^p\d+_sayi$/.test(e.target.id||''))e.target.dataset.onceki=e.target.value;
+});
 document.addEventListener('input', function(e) {
     if (!uygulamaYuklendiMi) return;
     if (e.target.closest && e.target.closest('#auth-ekrani')) return;
     if (e.target.tagName.toLowerCase() === 'input' || e.target.tagName.toLowerCase() === 'select') {
         let id = e.target.id || '';
         const alan = /^p(\d+)_(aylikArtis|kg|sayi|hedef|alisKg|alisFiyati|birikmisYem|karkasRandiman|fire|hb_.+)$/.exec(id);
-        if (alan || id==='guncelEtFiyati') {
+        if (alan || id==='guncelEtFiyati' || /^p\d+_alisTarihi$/.test(id)) {
+            if(id.endsWith('_alisTarihi')){
+                if(e.target.value>v21Today()){e.target.setCustomValidity('Alış tarihi gelecekte olamaz.');e.target.reportValidity();return;}
+                e.target.setCustomValidity('');
+                hesapla();return;
+            }
             const n=Number(e.target.value);
             if (e.target.validity?.badInput || !Number.isFinite(n) || n<0 || (alan?.[2]==='sayi'&&!Number.isSafeInteger(n)) ||
                 (alan?.[2]==='fire'&&n>=100) || (alan?.[2]==='karkasRandiman' && e.target.value!=='' && (n<=0 || n>100))) {
@@ -1230,6 +1275,21 @@ document.addEventListener('change', function(e) {
         e.target.setCustomValidity('');
         hesapla();
         return;
+    }
+    const sayi=/^p(\d+)_sayi$/.exec(e.target.id||'');
+    if(sayi && e.target.dataset.onceki!==undefined){
+        const p=Number(sayi[1]), once=Number(e.target.dataset.onceki), son=Number(e.target.value);
+        if(son<guvenliJsonParse(localStorage.getItem(APP_PREFIX+'kupeler_p'+p),[]).length){
+            e.target.value=once;
+            hesapla();
+            return alert('Kayıtlı küpe sayısının altına inemezsiniz. Giriş / çıkış bölümünü kullanın.');
+        }
+        if(once!==son && once>0){
+            v14Movement(p);
+            bulutaYedekleZamanla();
+            alert(yemUyarisi(p,once,son)+'\nSayıyı elle değiştirmek hareket kaydı oluşturmaz.');
+        }
+        e.target.dataset.onceki=e.target.value;
     }
     if (e.target.tagName.toLowerCase() === 'input' && e.target.type === 'checkbox') {
         let id = e.target.id || '';
@@ -1776,6 +1836,8 @@ function tartimListele(pId) {
     const closed=guvenliJsonParse(localStorage.getItem(APP_PREFIX+'fcrKapali_p'+pId),[]);
     const changes=guvenliJsonParse(localStorage.getItem(APP_PREFIX+'fcrHareket_p'+pId),[]);
     const count=Number(document.getElementById('p'+pId+'_sayi')?.value);
+    const ilkGun=kayitlar.at(-2)?.tarih||document.getElementById('p'+pId+'_alisTarihi').value;
+    if(changes.some(t=>t>ilkGun&&t<=kayitlar.at(-1).tarih))aciklama='';
     const fcrKM=kayitlar.length>=2 ? BesiCore.fcr(rows,kayitlar.at(-2),kayitlar.at(-1),pId,count,changes,closed):null;
     let fcrYorum = "";
     if (fcrKM > 0) {
@@ -1943,7 +2005,8 @@ function hesapla() {
         const alt=!p_aktif?'Plan beklemede':!s?'Sayı girin':!ckg||!hkg?'Kilo ve hedef girin':!gecerliTarih?'Aylık artış girin':hedefGun?hedefGun+' gün kaldı':'Hedefe ulaşıldı';
         const ozet=document.getElementById('plan_'+i);
         const miktar=yemListesi.reduce((v,y)=>v+patokYemToplam(i,y.id),0);
-        if(ozet)ozet.innerHTML=`<div><span>Günlük yem gideri</span><b>${s && miktar?fmt(pt_maliyet)+' ₺':'—'}</b><small>${s && miktar?fmt(hb_maliyet)+' ₺ / baş':'Yem planı bekleniyor'}</small></div><div><span>Tahmini kesim</span><b>${baslik}</b><small>${alt}</small></div>`;
+        const eksikFiyat=yemListesi.some(y=>patokYemToplam(i,y.id)>0 && !Number(y.fiyat));
+        if(ozet)ozet.innerHTML=`<div><span>Günlük yem gideri</span><b>${s && miktar?fmt(pt_maliyet)+' ₺':'—'}</b><small>${eksikFiyat?'Sıfır fiyat var':s && miktar?fmt(hb_maliyet)+' ₺ / baş':'Yem planı bekleniyor'}</small></div><div><span>Tahmini kesim</span><b>${baslik}</b><small>${alt}</small></div>`;
         const toplam=document.getElementById('p'+i+'_toplam');
         if(toplam)toplam.textContent=fmt(miktar)+' kg'+(s>0?' · '+fmt(miktar/s)+' kg/baş':'');
         const extra=document.getElementById('p'+i+'_yemGrid')?.querySelector?.('.extra-feeds');
@@ -2070,7 +2133,7 @@ function hesapla() {
                     iceridekiGun, netEtKg, netSatisDegeri, guncelMaliyet, hedefGun, gunlukArtis:artis,
                     tahminiKarZarar, basabasFiyat, rasyonHP, rasyonME, toplamKM
                 };
-                if(!etFiyati || !alisFiyati || !miktar) finansSonucDiv.innerHTML='<div class="uyari-sari">Eksik fiyat veya yem planı var. Kâr ve maliyet değerleri eksik olabilir.</div>'+finansSonucDiv.innerHTML;
+                if(eksikFiyat || !etFiyati || !alisFiyati || !miktar) finansSonucDiv.innerHTML='<div class="uyari-sari">Eksik fiyat veya yem planı var. Kâr ve maliyet değerleri eksik olabilir.</div>'+finansSonucDiv.innerHTML;
             } else {
                 finansSonucDiv.style.display = 'none';
                 finansSonucDiv.removeAttribute('data-guncel-maliyet');
@@ -2399,7 +2462,7 @@ function giderEkle() {
     let tutar = parseFloat(document.getElementById('giderTutar').value);
     const patokRaw=document.getElementById('giderPatok').value;
     const patok=patokRaw === '' ? null : Number(patokRaw);
-    if (!v20TarihGecerli(tarih) || !aciklama || !Number.isFinite(tutar) || tutar <= 0 || (patok!==null && (!Number.isSafeInteger(patok) || patok<=0))) { alert("Lütfen geçerli tarih, açıklama, tutar ve varsa patok numarası giriniz!"); return; }
+    if (!v20TarihGecerli(tarih) || tarih>v21Today() || patok>patokSayisi || !aciklama || !Number.isFinite(tutar) || tutar <= 0 || (patok!==null && (!Number.isSafeInteger(patok) || patok<=0))) { alert("Lütfen geçerli tarih, açıklama, tutar ve varsa patok numarası giriniz!"); return; }
     let giderler = JSON.parse(localStorage.getItem(APP_PREFIX + 'giderler')) || [];
     const yeni={id: v20GiderDuzenlenen ?? Date.now(), tarih, kategori, aciklama, tutar, patok};
     if(v20GiderDuzenlenen!==null){
@@ -2944,12 +3007,15 @@ function patokBirimMaliyetGetir(pId) {
     if (finansSonucDiv && finansSonucDiv.getAttribute('data-guncel-maliyet')) {
         return parseFloat(finansSonucDiv.getAttribute('data-guncel-maliyet')) || 0;
     }
-    return parseFloat(document.getElementById('p' + pId + '_alisFiyati').value) || 0;
+    const giderler=guvenliJsonParse(localStorage.getItem(APP_PREFIX+'giderler'),[]);
+    const pay=document.getElementById('genelGiderDahilEt')?.checked && patokHayvanSayisi(pId)>0 ?
+        giderler.reduce((sum,g)=>sum+Number(g.tutar)*(giderDagilimi(g)[pId]||0),0)/patokHayvanSayisi(pId):0;
+    return (Number(document.getElementById('p'+pId+'_alisFiyati').value)||0)+yemBakiyesi(pId)+pay;
 }
 
 function patokuKesimeGonder(pId) {
     let s = parseFloat(document.getElementById('p' + pId + '_sayi').value) || 0;
-    if (s <= 0) { alert("Bu patokta kayıtlı hayvan bulunmuyor."); return; }
+    if (!Number.isSafeInteger(s)||s<=0) { alert("Bu patokta geçerli hayvan sayısı yok."); return; }
 
     // İlaç arınma süresi kilidi kontrolü
     let arinmalar = aktifArinmaKontrol(pId);
@@ -3184,6 +3250,7 @@ function hareketModalKaydet() {
     let kaynakSayiEl = document.getElementById('p' + pId + '_sayi');
     let kaynakSayi = parseFloat(kaynakSayiEl.value) || 0;
 
+    if(tip!=='giris'&&tarih<document.getElementById('p'+pId+'_alisTarihi').value)return alert('Çıkış tarihi alıştan önce olamaz.');
     if (tip === 'giris') {
         if (patokAlisKaydet(pId, adet, tarih)) document.getElementById('hareketModal').style.display = 'none';
         return;
@@ -3198,6 +3265,7 @@ function hareketModalKaydet() {
         let hedefSelect = document.getElementById('hareketModal_hedefPatok');
         if (!hedefSelect.value) { alert("Transfer edilecek başka patok yok! Önce yeni bir patok ekleyin."); return; }
         let hedefId = parseInt(hedefSelect.value);
+        if(!Number.isInteger(hedefId)||hedefId<1||hedefId>patokSayisi)return alert('Hedef patoku kontrol edin.');
         let hedefSayiEl = document.getElementById('p' + hedefId + '_sayi');
         let hedefSayi = parseFloat(hedefSayiEl.value) || 0;
 
@@ -3207,8 +3275,15 @@ function hareketModalKaydet() {
         if (hedefId === pId) return alert('Aynı patoğa transfer yapılamaz.');
         const sourceKey=APP_PREFIX+'kupeler_p'+pId, targetKey=APP_PREFIX+'kupeler_p'+hedefId;
         const source=guvenliJsonParse(localStorage.getItem(sourceKey),[]), target=guvenliJsonParse(localStorage.getItem(targetKey),[]);
-        if (source.length && adet !== kaynakSayi) return alert('Küpe kayıtlı patokta kısmi transfer V13 güvenlik nedeniyle kapalı. Tam transfer yapın.');
-        if (source.some(k=>target.some(t=>String(t.kupeNo).toLowerCase()===String(k.kupeNo).toLowerCase()))) return alert('Hedefte aynı küpe numarası var.');
+        let tasinan=source.slice();
+        if(source.length && adet!==kaynakSayi){
+            const yanit=prompt('Taşınan küpeleri virgülle ayırın. Küpesiz hayvanlar için boş bırakın.\n'+source.map(r=>r.kupeNo).join(', '));
+            if(yanit===null)return;
+            const secim=yanit.split(',').map(x=>x.trim().toLowerCase()).filter(Boolean);
+            tasinan=source.filter(r=>secim.includes(String(r.kupeNo).toLowerCase()));
+            if(tasinan.length!==secim.length||tasinan.length>adet||adet-tasinan.length>kaynakSayi-source.length)return alert('Küpe seçimi hayvan sayısıyla uyuşmuyor.');
+        }
+        if (tasinan.some(k=>target.some(t=>String(t.kupeNo).toLowerCase()===String(k.kupeNo).toLowerCase()))) return alert('Hedefte aynı küpe numarası var.');
         giderHareketi(pId,adet,hedefId);
         const kaynakYem=yemBakiyesi(pId), hedefYem=yemBakiyesi(hedefId);
         document.getElementById('p'+pId+'_birikmisYem').value=Number(kaynakYem.toFixed(8));
@@ -3220,7 +3295,7 @@ function hareketModalKaydet() {
             const a=document.getElementById('p'+pId+'_'+alan), b=document.getElementById('p'+hedefId+'_'+alan);
             b.value=((hedefSayi*(Number(b.value)||0)+adet*(Number(a.value)||0))/(hedefSayi+adet)).toFixed(2);
         }
-        if (source.length) { localStorage.setItem(targetKey,JSON.stringify(target.concat(source))); localStorage.setItem(sourceKey,'[]'); }
+        if (tasinan.length) { localStorage.setItem(targetKey,JSON.stringify(target.concat(tasinan))); localStorage.setItem(sourceKey,JSON.stringify(source.filter(k=>!tasinan.includes(k)))); }
         const health=guvenliJsonParse(localStorage.getItem(APP_PREFIX+'saglik'),[]);
         const copied=health.filter(k=>String(k.patok)===String(pId)).map((k,i)=>({...k,id:Date.now()+i,patok:String(hedefId)}));
         localStorage.setItem(APP_PREFIX+'saglik',JSON.stringify((adet===kaynakSayi ? health.map(k=>String(k.patok)===String(pId)?{...k,patok:String(hedefId)}:k) : health.concat(copied))));
@@ -3602,11 +3677,13 @@ function kupeKaydet(pId) {
     let durum  = document.getElementById('kupe_durum_' + pId).value;
     let not    = document.getElementById('kupe_not_' + pId).value.trim();
 
+    if(kupeNo.length>40||alisKg<0||sonKg<0)return alert('Küpe en fazla 40 karakter olmalı. Kilo negatif olamaz.');
     if (!kupeNo) { alert("Lütfen Küpe No giriniz."); return; }
 
     for(let i=1;i<=patokSayisi;i++) if(i!==pId && guvenliJsonParse(localStorage.getItem(APP_PREFIX+'kupeler_p'+i),[]).some(k=>k.kupeNo.toLowerCase()===kupeNo.toLowerCase())) return alert('Bu küpe başka patokta kayıtlı.');
     let kayitlar = guvenliJsonParse(localStorage.getItem(APP_PREFIX + 'kupeler_p' + pId), []);
     let idx = kayitlar.findIndex(k => k.kupeNo.toLowerCase() === kupeNo.toLowerCase());
+    if(idx<0 && kayitlar.length>=patokHayvanSayisi(pId))return alert('Küpe sayısı hayvan sayısını aşamaz. Önce patok sayısını kontrol edin.');
     let yeniKayit = {
         id: idx > -1 ? kayitlar[idx].id : Date.now(),
         kupeNo: kupeNo.slice(0, 40),

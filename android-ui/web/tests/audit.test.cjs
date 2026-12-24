@@ -121,3 +121,37 @@ test('Ayrılan süt ikinci kez satılamaz',()=>{
  a.run('sutSatisKaydet()');assert.equal(a.data('sutSatis'),null);
  a.set({sutMandiraLt:20});a.run('sutSatisKaydet()');near(a.data('sutSatis')[0].toplamGelir,200);
 });
+test('Yedek ve kurtarma kopyası patok miktarını ve fiyatları korur, hatalı sayı reddedilir',()=>{
+ const a=start();a.calc(plan);a.run("stokDegisti('arpa',528);localStorage.setItem(APP_PREFIX+'stok_fiyatBirim_arpa','torba')");
+ const check=a.run("yedekVerisiniDogrula(v13Local())");
+ assert.equal(check.gecerli,true,check.hata);
+ near(Number(check.temizVeri.isletme_1_p1_pt_arpa),140);
+ near(Number(check.temizVeri.isletme_1_stok_arpa),528);
+ assert.equal(a.run("yedekVerisiniDogrula({isletme_1_p1_sayi:'2.5'}).gecerli"),false);
+ assert.equal(a.run("yedekVerisiniDogrula({isletme_1_saglik:'[null]'}).gecerli"),false);
+ assert.equal(a.run("prompt=()=> '1';yedekVerisiniDogrula(kurtarmaSec({a:{at:1000,yerel:v13Local(),bulut:{}}})).temizVeri.isletme_1_p1_sayi"),'29');
+});
+test('Küpeli kısmi transferde yalnızca seçilen küpe gider, gider payları korunur',()=>{
+ const a=start();a.run('patokEkle()');a.field('genelGiderDahilEt').checked=true;
+ a.calc({...plan,p1_sayi:2,p2_sayi:1,p2_kg:400,giderAciklama:'Örnek',giderKategori:'Elektrik / Su',giderTutar:300,giderPatok:1});
+ a.run("giderEkle();v21Write('kupeler_p1',[{kupeNo:'A'},{kupeNo:'B'}]);patokHareketAc(1)");
+ a.set({hareketModal_sayi:1,hareketModal_tip:'transfer',hareketModal_hedefPatok:2});
+ a.run("prompt=()=> 'B';hareketModalKaydet()");
+ assert.equal(a.data('kupeler_p1')[0].kupeNo,'A');assert.equal(a.data('kupeler_p2')[0].kupeNo,'B');
+ near(a.data('giderler')[0].paylar[1],0.5);near(a.data('giderler')[0].paylar[2],0.5);
+});
+test('Zayiat sonrası yem değişmez, uyarı çıkar, kullanılan yem silinmez',()=>{
+ const a=start();a.calc(plan);a.run("patokHareketAc(1)");
+ a.set({hareketModal_sayi:1,hareketModal_tip:'zayiat'});a.run("hareketModalKaydet()");
+ near(+a.val('p1_sayi'),28);near(a.data('tuketim_yem'),150);assert.match(a.notes.at(-1),/değişmedi/);
+ a.run("ozelYemSil('arpa')");assert.equal(a.run("yemListesi.some(y=>y.id==='arpa')"),true);
+});
+test('FCR yalnızca tamamlanan, aynı sürüye ait gerçek tüketim günlerinde hesaplanır',()=>{
+ const start={tarih:'2026-12-21',kg:350},end={tarih:'2026-12-23',kg:353};
+ const dates=['2026-12-21','2026-12-22'];
+ const rows=dates.map(tarih=>({tarih,tahmini:false,adet:10,patok:1,kg:100,km:90}));
+ const {fcr}=require('../besi-core.js');
+ near(fcr(rows,start,end,1,10,[],dates),6);
+ assert.equal(fcr(rows,start,end,1,10,[],dates.slice(0,1)),null);
+ assert.equal(fcr(rows,start,end,1,10,[dates[0]],dates),null);
+});
