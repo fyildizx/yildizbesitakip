@@ -23,6 +23,9 @@ jobs:
           source "$RUNNER_TEMP/venv/bin/activate"
           pip install --quiet playwright==1.52.0
           unzip -q Yildiz-Ciftlik.apk 'assets/web/*'
+          mkdir -p assets/web/tests
+          cp tests/*.cjs assets/web/tests/
+          node --test assets/web/tests/*.cjs
           python layout.py
       - uses: actions/upload-artifact@v4
         with:
@@ -58,6 +61,7 @@ jobs:
           grep -Fiqx 'Signer #1 certificate SHA-1 digest: f228ae453a7bf28d42649f8d10071b8615b71396' "$RUNNER_TEMP/verify.txt"
           "$sdk/aapt" dump badging "$apk" > "$RUNNER_TEMP/manifest"
           grep -F "package: name='com.yildiztakip.besimobil'" "$RUNNER_TEMP/manifest" | grep -F "versionName='$version'"
+          if "$sdk/aapt" dump permissions "$apk" | grep -F "android.permission.REQUEST_INSTALL_PACKAGES"; then exit 1; fi
           echo "VERSION=$version" >> "$GITHUB_ENV"
       - name: Publish signed version
         working-directory: android-release

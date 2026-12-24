@@ -28,7 +28,7 @@ with sync_playwright() as pw:
     pg.goto('http://127.0.0.1:8190/index.html')
     pg.wait_for_timeout(300)
     pg.evaluate("""() => {
-        for(let [k,v] of Object.entries({sayi:12,kg:300,hedef:500,artis:1.2,pt_yem:48,pt_arpa:36,pt_saman:24})) localStorage['isletme_1_p1_'+k]=v;
+        for(let [k,v] of Object.entries({sayi:12,kg:300,hedef:500,artis:1.2,aylikArtis:36,pt_yem:48,pt_arpa:36,pt_saman:24})) localStorage['isletme_1_p1_'+k]=v;
         gelistiriciGiris();
     }""")
     pg.wait_for_timeout(400)
@@ -49,6 +49,11 @@ with sync_playwright() as pw:
         }""")
         print('Viewport',w,h,m,flush=True)
         assert len(m['buttons'])==9
+        assert m['width']<=w+1,m
+        if h>500:
+            assert '167 gün' in pg.locator('#plan_1').inner_text()
+            assert pg.locator('#p1_hb_misir').is_hidden()
+            assert pg.locator('#p1_hb_arpa').is_visible()
         for key,x,y,right,bottom,hit,overflow in m['buttons']:
             assert hit and x>=0 and y>=0 and right<=w+0.5 and bottom<=h+0.5, key
             assert right-x>=43.9 and bottom-y>=43.9,key
@@ -88,6 +93,39 @@ with sync_playwright() as pw:
         pg.wait_for_timeout(300)
         assert pg.locator('#headerIsletmeAdi').inner_text()==expected
         assert pg.locator('#p1_sayi').input_value()==heads
+    pg.set_viewport_size({'width':360,'height':720})
+    pg.evaluate("document.getElementById('syncMetin').innerText='Örnek çiftlik verileri'")
+    pg.locator('.extra-feeds summary').first.tap()
+    pg.locator('#p1_hb_misir').fill('12')
+    pg.locator('.extra-feeds summary').first.tap()
+    pg.locator('#p1_aylikArtis').fill('45')
+    assert '134 gün' in pg.locator('#plan_1').inner_text()
+    assert '10 kg/baş' in pg.locator('#p1_toplam').inner_text()
+    pg.reload()
+    pg.evaluate('window.scrollTo(0,0)')
+    pg.wait_for_timeout(350)
+    pg.evaluate("gelistiriciGiris()")
+    pg.wait_for_timeout(350)
+    assert pg.locator('#p1_hb_misir').is_visible()
+    assert pg.locator('#p1_hb_misir').input_value()=='12'
+    assert pg.locator('#p1_aylikArtis').input_value()=='45'
+    for k in ['#p1_hb_arpa','#p1_hb_yem','#p1_hb_saman','#p1_hb_misir','#p1_aylikArtis']:
+        pg.locator(k).tap(timeout=2500)
+        assert pg.evaluate('(k)=>document.activeElement.id===k.slice(1)',k),k
+    pg.locator('.patok-mini-btn').nth(1).tap()
+    assert '134 Gün' in pg.locator('#finans_sonuc_p1').inner_text()
+    pg.screenshot(path="qa-finance.png")
+    pg.locator('.patok-mini-btn').nth(2).tap()
+    pg.locator('#tartim_kg_1').fill('310')
+    pg.locator('#p1_tab_tartim button').first.tap()
+    assert pg.locator('#p1_kg').input_value()=='310'
+    pg.locator('.patok-mini-btn').nth(0).tap()
+    pg.locator('#priceToggle').tap()
+    assert pg.locator('#guncelEtFiyati').is_visible()
+    pg.locator('#priceToggle').tap()
+    pg.locator('#btnBildirimZili').tap()
+    assert pg.locator('#uyariModal').is_visible()
+    pg.locator('#uyariModal .modal-close').tap()
     print("Farm selection and return OK",flush=True)
     assert not errors,errors
     b.close()

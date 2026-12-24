@@ -1,3 +1,15 @@
-Çiftlik değiştir düğmesi büyütüldü. Çiftlik listesi, patok seçimi ve yem girişleri yenilendi.
+Günlük yem gideri ve tahmini kesim tarihi patok ekranında. Aylık artış 30 güne bölünür. Hayvan sayısı değiştiğinde yem toplamı korunur ve başına düşen miktar gösterilir. Net karkas, birikmiş yem ve genel gider hesapları düzeltildi.
 
-Bu sürümü mevcut uygulamanı kaldırmadan kur. Sonraki güncellemeler uygulama içinde indirilecek. İlk kullanımda Android, Yıldız Çiftlik için yükleme izni isteyebilir.
+Güncellemeden önce yedek alın. Play Protect engellerse kurulumu durdurun ve korumayı açık bırakın.
+
+### Günlük kullanım
+
+- Arpa, besi yemi, saman ve kullanılan diğer yemler görünür. Diğer kalemler “Diğer yemler” altında. Tüm patokların toplamı “Çiftlik özeti” bölümünde. Uyarılar sağ üstteki zilde.
+- Aylık kilo artışı doluysa bu değer esas alınır. Yalnızca günlük artış varsa 30 ile çarpılarak taşınır. Geçmiş tartımlar ve kesim kayıtları geriye dönük değiştirilmez.
+- Patok transferinde iki patokun planı da korunur. Boş hedef patoka yem otomatik taşınmaz. Hareket sonrası uyarıyı kontrol edin.
+- Kesim kaydında arınma süresi ayrıca kontrol edilir. Kesim formuna fire sonrası net karkas girilir. Tartı sonucunu girerken ikinci kez fire düşmeyin.
+- Uygulama artık paket kurma izni istemez. Sonraki güncellemelerde sürüm kontrolü GitHub sayfasını açar.
+
+### Kontroller
+
+Android birim testleri, 29 uygulama testi, imza doğrulaması ve farklı ekran boyutlarında dokunma testleri. Oturum ve eşitleme senaryoları test verisiyle çalıştırıldı. Önceki sürümde Play Protect engeli bildirildi. Bu sürümün Play Protect sonucu ve fiziksel telefonda Google girişi doğrulanmadı.
