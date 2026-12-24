@@ -9,7 +9,7 @@ public class ReleaseTest {
     static JSONObject release(String v) throws JSONException {
         String url="https://github.com/fyildizx/yildizbesitakip/releases/download/v"+v+"/Yildiz-Ciftlik.apk";
         JSONObject apk=new JSONObject().put("name","Yildiz-Ciftlik.apk").put("browser_download_url",url)
-            .put("size",2138090).put("state","uploaded");
+            .put("digest","sha256:0000000000000000000000000000000000000000000000000000000000000000").put("size",2138090).put("state","uploaded");
         return new JSONObject().put("draft",false).put("prerelease",false).put("tag_name","v"+v)
             .put("body","Hata düzeltmeleri").put("assets",new JSONArray().put(apk));
     }

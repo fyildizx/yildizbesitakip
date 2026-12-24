@@ -14,8 +14,11 @@ final class Release {
     private static final String REPO = "fyildizx/yildizbesitakip";
     private static final String FILE = "Yildiz-Ciftlik.apk";
     private static final String VERSION = "(0|[1-9][0-9]{0,5})";
-    final String version, url, notes;
-    private Release(String v,String u,String n) { version=v; url=u; notes=n; }
+    final String version, url, notes, digest;
+    final long bytes;
+    private Release(String v,String u,String n,long b,String d) {
+        version=v; url=u; notes=n; bytes=b; digest=d;
+    }
 
     static Release latest(String installed) throws IOException, JSONException {
         URL endpoint = new URL("https://api.github.com/repos/"+REPO+"/releases/latest");
@@ -59,7 +62,11 @@ final class Release {
                     url.equals(a.optString("browser_download_url")) && a.optLong("size")>0){
                 String note=release.optString("body","").trim();
                 if(note.length()>350)note=note.substring(0,350)+"…";
-                return new Release(v,url,note);
+                long size=a.getLong("size");
+                String hash=a.optString("digest","");
+                if(size>100L*1024*1024 || !hash.matches("sha256:[0-9a-f]{64}"))
+                    throw new IOException("Missing or invalid APK metadata");
+                return new Release(v,url,note,size,hash.substring(7));
             }
         }
         throw new IOException("APK unavailable");

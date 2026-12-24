@@ -168,8 +168,18 @@ public final class MainActivity extends Activity {
         }catch(Exception ex){download=null;note("İşlem tamamlanamadı.");}
     }
 
+    private final AppUpdate update = new AppUpdate(this);
+    @Override protected void onResume(){
+        super.onResume();
+        update.resume();
+    }
+    @Override protected void onPause(){
+        update.pause();
+        super.onPause();
+    }
     private boolean checking, showResult;
     private void checkUpdates(boolean manual) {
+        if(update.busy())return;
         if(manual){
             showResult=true;
             note("Güncellemeler kontrol ediliyor…");
@@ -199,17 +209,12 @@ public final class MainActivity extends Activity {
         }
         String info="Yüklü sürüm  "+installed+"\nYeni sürüm  "+next.version;
         if(!next.notes.isEmpty())info+="\n\n"+next.notes;
-        info+="\n\nİndirme tamamlandığında APK dosyasını aç ve Güncelle’ye dokun.";
+        info+="\n\nDosya uygulama içinde indirilip doğrulanacak. Android kurulum onayını isteyecek.";
         new android.app.AlertDialog.Builder(this)
             .setTitle("Yeni güncelleme mevcut")
             .setMessage(info)
             .setNegativeButton("Daha sonra",null)
-            .setPositiveButton("Şimdi indir",(dialog,which)->{
-                try {
-                    startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse(next.url))
-                        .addCategory(Intent.CATEGORY_BROWSABLE));
-                } catch(Exception e){note("İndirme için tarayıcı açılamadı.");}
-            }).show();
+            .setPositiveButton("Güncelle",(dialog,which)->update.start(next)).show();
     }
 
     private String readClientId() throws java.io.IOException {
@@ -282,6 +287,7 @@ public final class MainActivity extends Activity {
         if(port!=null){port.close();port=null;}
     }
     @Override protected void onDestroy(){
+        update.destroy();
         closeBridge();
         if(input!=null)input.onReceiveValue(null);
         input=null;download=null;web.destroy();super.onDestroy();

@@ -33,6 +33,8 @@ jobs:
           gradle-version: '8.9'
           cache-disabled: true
       - run: gradle -p yildiz-android --no-daemon :app:testReleaseUnitTest :app:assembleRelease
+        env:
+          VERIFY_PUBLIC_DOWNLOAD: "true"
       - name: Verify archive
         run: |
           apk=yildiz-android/app/build/outputs/apk/release/app-release-unsigned.apk
