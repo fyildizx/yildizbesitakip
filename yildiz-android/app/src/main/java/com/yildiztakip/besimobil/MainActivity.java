@@ -168,18 +168,8 @@ public final class MainActivity extends Activity {
         }catch(Exception ex){download=null;note("İşlem tamamlanamadı.");}
     }
 
-    private final AppUpdate update = new AppUpdate(this);
-    @Override protected void onResume(){
-        super.onResume();
-        update.resume();
-    }
-    @Override protected void onPause(){
-        update.pause();
-        super.onPause();
-    }
     private boolean checking, showResult;
     private void checkUpdates(boolean manual) {
-        if(update.busy())return;
         if(manual){
             showResult=true;
             note("Güncellemeler kontrol ediliyor…");
@@ -209,12 +199,16 @@ public final class MainActivity extends Activity {
         }
         String info="Yüklü sürüm  "+installed+"\nYeni sürüm  "+next.version;
         if(!next.notes.isEmpty())info+="\n\n"+next.notes;
-        info+="\n\nDosya uygulama içinde indirilip doğrulanacak. Android kurulum onayını isteyecek.";
+        info+="\n\nSürüm notlarını GitHub’da inceleyebilirsiniz.";
         new android.app.AlertDialog.Builder(this)
             .setTitle("Yeni güncelleme mevcut")
             .setMessage(info)
             .setNegativeButton("Daha sonra",null)
-            .setPositiveButton("Güncelle",(dialog,which)->update.start(next)).show();
+            .setPositiveButton("Sürümü incele",(dialog,which)->{
+                Uri page=Uri.parse("https://github.com/fyildizx/yildizbesitakip/releases/tag/v"+next.version);
+                try {startActivity(new Intent(Intent.ACTION_VIEW,page));}
+                catch(android.content.ActivityNotFoundException e){note("Tarayıcı açılamadı.");}
+            }).show();
     }
 
     private String readClientId() throws java.io.IOException {
@@ -278,7 +272,7 @@ public final class MainActivity extends Activity {
         }
     }
     @Override public void onBackPressed(){
-        web.evaluateJavascript("(()=>{const m=[...document.querySelectorAll('.modal-overlay')].reverse().find(e=>getComputedStyle(e).display!=='none');if(m){m.style.display='none';return true}const b=document.getElementById('btn-back');if(b && b.offsetHeight){b.click();return true}return false})()",
+        web.evaluateJavascript("(()=>{const menu=document.getElementById('menuToggle');if(menu?.getAttribute('aria-expanded')==='true'){menu.click();return true}const m=[...document.querySelectorAll('.modal-overlay')].reverse().find(e=>getComputedStyle(e).display!=='none');if(m){m.style.display='none';return true}const b=document.getElementById('btn-back');if(b && b.offsetHeight){b.click();return true}return false})()",
             value->{if(!"true".equals(value))finish();});
     }
     private void note(String s){Toast.makeText(this,s,Toast.LENGTH_SHORT).show();}
@@ -287,7 +281,6 @@ public final class MainActivity extends Activity {
         if(port!=null){port.close();port=null;}
     }
     @Override protected void onDestroy(){
-        update.destroy();
         closeBridge();
         if(input!=null)input.onReceiveValue(null);
         input=null;download=null;web.destroy();super.onDestroy();
