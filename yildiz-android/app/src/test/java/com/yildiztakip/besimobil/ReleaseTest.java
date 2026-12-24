@@ -6,7 +6,7 @@ import static org.junit.Assert.*;
 import java.io.IOException;
 
 public class ReleaseTest {
-    static JSONObject release(String v){
+    static JSONObject release(String v) throws JSONException {
         String url="https://github.com/fyildizx/yildizbesitakip/releases/download/v"+v+"/Yildiz-Ciftlik.apk";
         JSONObject apk=new JSONObject().put("name","Yildiz-Ciftlik.apk").put("browser_download_url",url)
             .put("size",2138090).put("state","uploaded");
@@ -30,7 +30,7 @@ public class ReleaseTest {
             assertThrows(IOException.class,()->Release.parse("1.2.2",release("1.2.3").put(flag,true)));
         assertThrows(IOException.class,()->Release.parse("1.2.2",release("1.2.3-beta")));
     }
-    @Test public void missingOrWrongAsset(){
+    @Test public void missingOrWrongAsset() throws JSONException {
         JSONObject r=release("1.3.0");
         r.getJSONArray("assets").getJSONObject(0).put("browser_download_url","https://example.org/app.apk");
         assertThrows(IOException.class,()->Release.parse("1.2.2",r));
