@@ -4,10 +4,30 @@ on:
     branches: ['yildiz-android-121']
     paths: ['android-release/version.txt', '.github/workflows/publish-yildiz.yml']
 permissions:
-  contents: write
+  contents: read
 concurrency: yildiz-android-release
 jobs:
+  layout:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+          sparse-checkout: android-release
+      - name: Test phone layout and taps offline
+        working-directory: android-release
+        run: |
+          set -euo pipefail
+          python3 -m venv "$RUNNER_TEMP/venv"
+          source "$RUNNER_TEMP/venv/bin/activate"
+          pip install --quiet playwright==1.52.0
+          unzip -q Yildiz-Ciftlik.apk 'assets/web/*'
+          python layout.py
   publish:
+    needs: layout
+    permissions:
+      contents: write
     if: github.ref == 'refs/heads/yildiz-android-121'
     runs-on: ubuntu-latest
     timeout-minutes: 8
