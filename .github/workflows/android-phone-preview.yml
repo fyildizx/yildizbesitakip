@@ -1,0 +1,32 @@
+name: Android phone preview
+on:
+  push:
+    branches: ['yildiz-android-121']
+    paths: ['android-qa/**', '.github/workflows/android-phone-preview.yml']
+permissions:
+  contents: read
+jobs:
+  preview:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+          sparse-checkout: android-qa
+      - name: Check phone controls with local sample farms
+        if: hashFiles('android-qa/Yildiz-Ciftlik.apk') != ''
+        working-directory: android-qa
+        run: |
+          set -euo pipefail
+          python3 -m venv "$RUNNER_TEMP/venv"
+          source "$RUNNER_TEMP/venv/bin/activate"
+          pip install --quiet playwright==1.52.0
+          unzip -q Yildiz-Ciftlik.apk 'assets/web/*'
+          python layout.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: PhonePreviews
+          path: android-qa/*.png
+          retention-days: 1
