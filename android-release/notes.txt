@@ -1,0 +1,3 @@
+Uygulama açıldığında yeni sürümleri kontrol eder. Giriş ekranından ve hesap menüsünden de kontrol edebilirsin.
+
+Android 8 ve üzeri için Yildiz-Ciftlik.apk dosyasını indir. Önceki sürüm kuruluysa uygulamayı kaldırmadan Güncelle seçeneğini kullan. Her kullanıcı kendi hesabıyla giriş yapmalı.
