@@ -153,6 +153,7 @@ with sync_playwright() as pw:
     assert '23 L' in pg.locator('.herd-hero').inner_text()
     pg.locator('.herd-animal [data-do=health]').nth(1).tap()
     assert pg.locator('#v21HealthCow').input_value()=='TR-02'
+    pg.wait_for_timeout(1600)
     nav=pg.locator('#damizlikModulu>.sekme-menu>button')
     assert nav.count()==8
     for w in [390,320,360,412]:
@@ -161,19 +162,35 @@ with sync_playwright() as pw:
             nav.nth(i).tap()
             pg.wait_for_timeout(240)
             assert 'aktif' in nav.nth(i).get_attribute('class').split()
+            if i==0:assert pg.locator('.herd-title h3').bounding_box()['height']<36
             if i==2:assert '8 kg/baş/gün' in pg.locator('#feedDaily').inner_text()
             if w in [390,320] and i<3:pg.screenshot(path=f"qa-herd-{w}-{i}.png")
             m=pg.evaluate("""()=>[document.documentElement.scrollWidth, ...[...document.querySelectorAll('#damizlikModulu>.sekme-menu>button')].map(b=>{let r=b.getBoundingClientRect();return r.x>=0&&r.right<=innerWidth+1&&r.height>=44&&r.width>=44&&b.scrollWidth<=b.clientWidth+1})]""")
             print('Herd',w,i,m,flush=True)
             assert m[0]<=w+1 and all(m[1:]),m
     nav.first.tap()
+    pg.locator('.herd-stats summary').tap()
+    assert pg.locator('.herd-stats .milk-graph i').count()==7
+    pg.locator('.herd-stats').screenshot(path='qa-chart.png')
+    pg.locator('.herd-stats summary').tap()
+    pg.locator('.herd-animal').first.screenshot(path='qa-card.png')
     pg.locator('.herd-chips button').nth(3).tap()
     assert pg.locator('.herd-animal').count()==1
     assert '25 günlük' in pg.locator('.herd-animal').inner_text()
     pg.locator('.herd-animal [data-do=more]').tap()
     pg.locator('.herd-animal [data-do=edit]').tap()
     assert pg.locator('#inekKupe').input_value()=='TR-04'
-    pg.evaluate('herdClose()')
+    pg.locator('#herdForm .herd-light').tap()
+    pg.locator('.herd-title button').tap()
+    pg.locator('#inekKupe').fill('TR-05')
+    pg.locator('#herdForm .btn-primary').tap()
+    assert pg.evaluate("v21Read('inekler').length")==5
+    assert '20 kg sabit' in pg.locator('.herd-alerts').text_content()
+    nav.nth(2).tap()
+    assert '6,67 kg/baş' in pg.locator('#feedDaily').inner_text()
+    pg.locator('#damizlikRasyonSekmesi .btn-primary').first.tap()
+    assert pg.locator('.herd-warning').count()==0
+    pg.evaluate("window.scrollTo(0,0)")
     pg.locator('#btn-besiModulu').tap()
     pg.locator('.patok-mini-btn').first.tap()
     pg.locator('#plan_1 footer button').tap()

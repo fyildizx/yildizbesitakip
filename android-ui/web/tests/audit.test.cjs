@@ -197,3 +197,13 @@ test('Damızlıkta grup rasyonu ve başına maliyet, plan değişince stok aynı
  a.run('v21SaveRation()');assert.equal(a.data('v21Rations')[0].items.arpa,8);assert.equal(a.data('v21FeedLedger'),null);
  a.set({v21Group:'Kuru'});a.run('v21FeedRender()');assert.doesNotMatch(a.field('feedDaily').innerHTML,/Infinity|NaN/);
 });
+
+test('Eski damızlık planında grup küçülünce rasyon sabit, yeniden kaydedene kadar uyarı',()=>{
+ const a=herd();a.set({v21Group:'Sağmal'});
+ a.run("v21Write('v21Rations',[{group:'Sağmal',items:{arpa:8}}]);v21Write('inekler',v21Read('inekler').slice(1));v21Refresh()");
+ assert.equal(a.data('v21Rations')[0].items.arpa,8);
+ assert.match(a.field('feedDaily').innerHTML,/8 kg sabit/);
+ assert.match(a.field('v21Dashboard').innerHTML,/8 kg\/baş/);
+ a.run("v21SaveRation()");assert.doesNotMatch(a.field('feedDaily').innerHTML,/kg sabit/);
+ assert.equal(a.data('v21Rations')[0].heads,1);
+});
