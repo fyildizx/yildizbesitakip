@@ -28,7 +28,7 @@ with sync_playwright() as pw:
     pg.goto('http://127.0.0.1:8190/index.html')
     pg.wait_for_timeout(300)
     pg.evaluate("""() => {
-        for(let [k,v] of Object.entries({sayi:12,kg:300,hedef:500,artis:1.2,aylikArtis:36,pt_yem:48,pt_arpa:36,pt_saman:24})) localStorage['isletme_1_p1_'+k]=v;
+        for(let [k,v] of Object.entries({sayi:12,kg:300,hedef:500,artis:1.2,alisTarihi:v21AddDays(v21Today(),-30),aylikArtis:36,pt_yem:48,pt_arpa:36,pt_saman:24})) localStorage['isletme_1_p1_'+k]=v;
         gelistiriciGiris();
     }""")
     pg.wait_for_timeout(400)
@@ -52,6 +52,7 @@ with sync_playwright() as pw:
         assert m['width']<=w+1,m
         if h>500:
             assert '167 gün' in pg.locator('#plan_1').inner_text()
+            assert "30 gündür sende" in pg.locator("#plan_1").inner_text()
             assert pg.locator('#p1_hb_misir').is_hidden()
             assert pg.locator('#p1_hb_arpa').is_visible()
         for key,x,y,right,bottom,hit,overflow in m['buttons']:
@@ -127,5 +128,56 @@ with sync_playwright() as pw:
     assert pg.locator('#uyariModal').is_visible()
     pg.locator('#uyariModal .modal-close').tap()
     print("Farm selection and return OK",flush=True)
+    pg.set_default_timeout(4000)
+    pg.evaluate("""() => {
+      aktifIsletme.tur='karma';isletmeTuruUygula();
+      v21Write('inekler',[{kupe:'TR-01',durum:'Sağmal',irk:'Holstein',laktasyon:2},{kupe:'TR-02',durum:'Sağmal',irk:'Simental'},{kupe:'TR-03',durum:'Düve'},{kupe:'TR-04',durum:'Buzağı',dogum:v21AddDays(v21Today(),-25)}]);
+      v21Write('v21Milk',[10,12,12,14,12,13,13].map((am,i)=>({id:'test'+i,kupe:'TR-01',tarih:v21AddDays(v21Today(),i-6),am,pm:i===6?0:9,discard:0})));
+      v21Write('v21Rations',[{group:'Sağmal',items:{arpa:6,yem:10,saman:4}}]);
+      v21Refresh();window.scrollTo(0,0);
+    }""")
+    pg.locator('#btn-damizlikModulu').tap()
+    pg.wait_for_timeout(400)
+    assert pg.locator('.herd-animal').count()==4
+    pg.locator('#v21Find').fill('simental')
+    assert pg.locator('.herd-animal').count()==1
+    pg.locator('#v21Find').fill('')
+    pg.locator('.herd-animal [data-do=milk]').first.tap()
+    assert pg.locator('#v21AM').input_value()=='13'
+    pg.locator('#v21PM').fill('10')
+    pg.locator('#v21Discard').fill('2')
+    pg.locator('#v21Milk .btn-primary').tap()
+    assert '21 L' in pg.locator('#milkDaily').inner_text()
+    assert pg.evaluate("v21Read('v21Milk').length")==7
+    pg.locator('#go-inekKayitSekmesi').tap()
+    assert '23 L' in pg.locator('.herd-hero').inner_text()
+    pg.locator('.herd-animal [data-do=health]').nth(1).tap()
+    assert pg.locator('#v21HealthCow').input_value()=='TR-02'
+    nav=pg.locator('#damizlikModulu>.sekme-menu>button')
+    assert nav.count()==8
+    for w in [390,320,360,412]:
+        pg.set_viewport_size({'width':w,'height':760})
+        for i in [0,1,2,3,4,5,6,7]:
+            nav.nth(i).tap()
+            pg.wait_for_timeout(240)
+            assert 'aktif' in nav.nth(i).get_attribute('class').split()
+            if i==2:assert '8 kg/baş/gün' in pg.locator('#feedDaily').inner_text()
+            if w in [390,320] and i<3:pg.screenshot(path=f"qa-herd-{w}-{i}.png")
+            m=pg.evaluate("""()=>[document.documentElement.scrollWidth, ...[...document.querySelectorAll('#damizlikModulu>.sekme-menu>button')].map(b=>{let r=b.getBoundingClientRect();return r.x>=0&&r.right<=innerWidth+1&&r.height>=44&&r.width>=44&&b.scrollWidth<=b.clientWidth+1})]""")
+            print('Herd',w,i,m,flush=True)
+            assert m[0]<=w+1 and all(m[1:]),m
+    nav.first.tap()
+    pg.locator('.herd-chips button').nth(3).tap()
+    assert pg.locator('.herd-animal').count()==1
+    assert '25 günlük' in pg.locator('.herd-animal').inner_text()
+    pg.locator('.herd-animal [data-do=more]').tap()
+    pg.locator('.herd-animal [data-do=edit]').tap()
+    assert pg.locator('#inekKupe').input_value()=='TR-04'
+    pg.evaluate('herdClose()')
+    pg.locator('#btn-besiModulu').tap()
+    pg.locator('.patok-mini-btn').first.tap()
+    pg.locator('#plan_1 footer button').tap()
+    assert pg.locator('#p1_alisTarihi').is_visible()
     assert not errors,errors
+    print('Herd, milk, feed, duration and navigation OK')
     b.close()
