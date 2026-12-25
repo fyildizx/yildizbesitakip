@@ -155,3 +155,55 @@ test('FCR yalnızca tamamlanan, aynı sürüye ait gerçek tüketim günlerinde 
  assert.equal(fcr(rows,start,end,1,10,[],dates.slice(0,1)),null);
  assert.equal(fcr(rows,start,end,1,10,[dates[0]],dates),null);
 });
+
+test('Patokta alıştan geçen gün ile kesime kalan gün ayrıdır',()=>{
+ const a=start();
+ for(const [d,expect] of [['2026-11-24','30 gündür sende'],['2026-12-24','0 gündür sende'],['','Alış tarihi ekle'],['2027-02-02','Alış tarihi ekle']]){
+  a.calc({...plan,p1_alisTarihi:d});
+  const text=a.field('plan_1').innerHTML;
+  assert.ok(text.includes(expect),d);assert.match(text,/117 gün/);
+ }
+});
+const herd=()=>{
+ const a=start();
+ a.run("v21Write('inekler',[{kupe:'TR-01',durum:'Sağmal',irk:'Holstein'},{kupe:'TR-02',durum:'Sağmal'},{kupe:'D-03',durum:'Düve'},{kupe:'X-04',durum:'Sürü dışı'}]);v21Refresh()");
+ return a;
+};
+test('Sürü araması, aktif ve arşiv grupları',()=>{
+ const a=herd();
+ const cards=()=>a.field('inekListesiAlan').innerHTML;
+ assert.doesNotMatch(cards(),/X-04/);
+ a.set({v21Find:'holst'});a.run('v21Profiles()');assert.match(cards(),/TR-01/);assert.doesNotMatch(cards(),/TR-02/);
+ a.run("herdGroup(2)");assert.match(cards(),/D-03/);assert.doesNotMatch(cards(),/TR-01/);
+ a.set({v21Filter:'out'});a.run("v21Profiles()");assert.match(cards(),/X-04/);assert.doesNotMatch(cards(),/TR-01/);
+});
+test('Sağımda sabahı koru, tek günlük satır, net süt ve 7 günlük grafik',()=>{
+ const a=herd();a.set({v21MilkCow:'TR-02',v21MilkDate:'2026-12-24',v21AM:12.5});a.run('v21MilkSave()');
+ a.set({v21MilkCow:'TR-01'});a.run('milkLoad()');assert.equal(a.val('v21AM'),'');
+ a.set({v21MilkCow:'TR-02'});a.run('milkLoad()');assert.equal(a.val('v21AM'),'12.5');
+ a.set({v21PM:8,v21Discard:1});a.run('v21MilkSave()');
+ assert.equal(a.data('v21Milk').length,1);
+ assert.match(a.field('v21Dashboard').innerHTML,/20,5 L/);
+ assert.match(a.field('milkDaily').innerHTML,/19,5 L/);
+ assert.equal(a.field('milkChart').innerHTML.match(/<i style/g).length,7);
+ a.set({v21Discard:30});a.run('v21MilkSave()');assert.equal(a.data('v21Milk')[0].discard,1);
+});
+test('Damızlıkta grup rasyonu ve başına maliyet, plan değişince stok aynı kalır',()=>{
+ const a=herd();a.set({v21Group:'Sağmal'});
+ a.run("yemListesi.find(y=>y.id==='arpa').fiyat=10;yemListesi.find(y=>y.id==='saman').fiyat=4;v21FeedRender()");
+ a.set({v21Feed_arpa:8,v21Feed_saman:2});a.run('feedTotals()');
+ const str=a.field('feedDaily').innerHTML;
+ for(const v of ['5 kg/baş','4 kg/baş/gün','88 ₺','44 ₺/baş'])assert.ok(str.includes(v),str);
+ a.run('v21SaveRation()');assert.equal(a.data('v21Rations')[0].items.arpa,8);assert.equal(a.data('v21FeedLedger'),null);
+ a.set({v21Group:'Kuru'});a.run('v21FeedRender()');assert.doesNotMatch(a.field('feedDaily').innerHTML,/Infinity|NaN/);
+});
+
+test('Eski damızlık planında grup küçülünce rasyon sabit, yeniden kaydedene kadar uyarı',()=>{
+ const a=herd();a.set({v21Group:'Sağmal'});
+ a.run("v21Write('v21Rations',[{group:'Sağmal',items:{arpa:8}}]);v21Write('inekler',v21Read('inekler').slice(1));v21Refresh()");
+ assert.equal(a.data('v21Rations')[0].items.arpa,8);
+ assert.match(a.field('feedDaily').innerHTML,/8 kg sabit/);
+ assert.match(a.field('v21Dashboard').innerHTML,/8 kg\/baş/);
+ a.run("v21SaveRation()");assert.doesNotMatch(a.field('feedDaily').innerHTML,/kg sabit/);
+ assert.equal(a.data('v21Rations')[0].heads,1);
+});
