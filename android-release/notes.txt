@@ -1,10 +1,11 @@
-### Besi ve damızlık
-- Stok ve Damızlık → Yem ekranlarındaki Yem alım planı, aktif grupların 7, 14 veya 30 günlük ihtiyacını gösterir. Torbayla alınan yemler tam torbaya yuvarlanır. Fiyat eksikse toplam tutar gösterilmez.
-- Karma işletmede stok süresi her iki grubu da hesaba katar. Damızlık tüketimi ancak kaydettiğinizde stoktan düşer. Besi için mevcut gerçek veya tahmini tüketim ayarınız korunur.
-- Tartım ekranı, gerçekleşen artış ile aylık plandan gelen günlük hedefi karşılaştırır. Hedef tarihini değiştirmez. Alıştan önce tartım girilemez.
-- Sürüde sağım kaydı olmayanları filtreleyin. Hayvan kartında Detay ile sağım, sağlık, tohumlama ve üreme geçmişini görün.
-- Süt satışında kayıtlı toplamı kullanabilir, ayrılan sütü ve kalanı kontrol edebilirsiniz. Girilen sağım ve bildirilen toplam arasında çelişki varsa kayıt uyarısı çıkar.
-- Tekrarlanan sağlık giderlerine, mükerrer küpelere ve eski üreme kayıtlarının güncel grubu değiştirmesine karşı kontroller eklendi.
+### Yıldız Çiftlik 1.2.8
 
-### Güncellemeden önce
-Mevcut sürümden JSON yedek alın. Uygulamayı kaldırmadan güncelleyin. Geçmiş kayıtlar otomatik olarak silinmez. Önceden yanlış girilmiş kayıtları ayrıca kontrol edin. Play Protect engellerse kurulumu durdurun, korumayı kapatmayın. Fiziksel telefonda Google girişi ve Play Protect sonucu doğrulanmadı.
+- Zil simgesinden bugünün işlerini açın. Sağım, yem ve sütten kesme kayıtlarına buradan geçebilirsiniz.
+- Besi ve damızlıkta son yem ve gider işlemlerini aynı oturumda geri alabilirsiniz. Kayıt veya ilgili stok değiştiyse işlem durdurulur. Kapanmış besi günleri korunur.
+- Küpeler ekranında hayvanın alış tarihini, kilosunu ve maliyetlerini takip edin. Yıldızlı değerler patok payıdır. Bireysel tutarlar genel giderlere yeniden eklenmez.
+- Sevkiyat ön kontrolü eksik küpeleri, son tartımları ve kayıtlı arınma uyarılarını gösterir. Excel olarak indirebilirsiniz. Resmî sevk belgesi veya kesim onayı değildir.
+- Sağımda sabah ve akşam ayrı izlenir. Eksik, sıfır ve yapılmadı farklıdır. Önceki kayıtlarda anlamı belirsiz sıfırları kontrol edin.
+
+### İndirme
+
+Bu sürümden sonraki güncellemelerde “APK indir” seçeneği Android 10 ve üstünde sistem indirmesini başlatır. Tarayıcı seçeneği de bulunur. Kurulumu kendiniz başlatın. Güncellemeden önce eşitlemeyi kontrol edin ve JSON yedek alın. Mevcut uygulamayı kaldırmayın. Play Protect engellerse kurulumu durdurun. Koruma ayarlarını kapatmayın.

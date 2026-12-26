@@ -237,6 +237,41 @@ with sync_playwright() as pw:
     pg.locator('#supply-besi summary').tap()
     assert pg.locator('#order-besi').inner_html()==pg.locator('#order-dam').inner_html()
     print("1.2.7 stock, milk balance, animal history and growth OK",flush=True)
+    pg.locator('#besiModulu>.sekme-menu>button').first.tap()
+    pg.locator('.patok-mini-btn').nth(3).tap()
+    pg.locator('#kupe_no_1').fill('B-01')
+    pg.locator('#tagPrice_1').fill('83000')
+    pg.locator('#tagFeed_1').fill('10400')
+    pg.locator('#tagExtra_1').fill('325')
+    pg.locator('[onclick="kupeKaydet(1)"]').tap()
+    card=pg.locator('.unit-card').filter(has_text='B-01').first
+    assert '93.725' in card.inner_text(),card.inner_text()
+    pg.locator('#p1_tab_kupe .dispatch summary').tap()
+    assert 'B-01' in pg.locator('#dispatch_1').inner_text()
+    for width in [320,390,412]:
+        pg.set_viewport_size({'width':width,'height':780})
+        assert pg.evaluate('document.documentElement.scrollWidth')<=width+1
+        if width==390:card.screenshot(path='qa-tag.png')
+    pg.locator('#btnBildirimZili').tap()
+    assert pg.locator('#todayBoard .job').count()>0
+    pg.locator('#todayBoard').screenshot(path='qa-today.png')
+    print('1.2.8 tag, dispatch and daily tasks OK',flush=True)
+    if (root/'site.js').is_file():
+        from http.server import ThreadingHTTPServer,SimpleHTTPRequestHandler
+        import functools,threading
+        server=ThreadingHTTPServer(('127.0.0.1',0),functools.partial(SimpleHTTPRequestHandler,directory=str(root)))
+        threading.Thread(target=server.serve_forever,daemon=True).start()
+        url='http://127.0.0.1:%d/'%server.server_port
+        page=b.new_page()
+        page.on('pageerror',lambda e:errors.append(str(e)))
+        page.goto(url,wait_until='domcontentloaded')
+        page.wait_for_function("navigator.serviceWorker.controller !== null",timeout=14000)
+        page.context.set_offline(True)
+        page.reload(wait_until='domcontentloaded')
+        assert page.evaluate("document.documentElement.dataset.login==='web' && typeof todayBoard==='function' && typeof firebase.auth==='function'")
+        assert 'APK indir' in page.locator('#app-version').text_content()
+        server.shutdown()
+        print('1.2.8 offline site OK',flush=True)
     assert not errors,errors
     print('Herd, milk, feed, duration and navigation OK')
     b.close()
