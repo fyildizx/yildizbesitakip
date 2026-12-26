@@ -207,3 +207,74 @@ test('Eski damızlık planında grup küçülünce rasyon sabit, yeniden kaydede
  a.run("v21SaveRation()");assert.doesNotMatch(a.field('feedDaily').innerHTML,/kg sabit/);
  assert.equal(a.data('v21Rations')[0].heads,1);
 });
+
+function mixed(){
+ const a=herd();
+ a.run("aktifIsletme.tur='karma';v21Write('v21Rations',[{group:'Sağmal',items:{arpa:20}},{group:'Buzağı',items:{arpa:50}}]);localStorage.setItem(APP_PREFIX+'stok_arpa','800')");
+ a.calc({...plan,p1_hb_arpa:80});return a;
+}
+test('Karma stokta 800 kg / (80 + 20) = 8 gün. Boş grup hariç, otomatik kesinti yalnız besi',()=>{
+ const a=mixed();assert.match(a.field('stokSonucAlani').innerHTML,/8 Gün/);
+ near(a.data('tuketim_arpa'),80);
+ const b=nextDay(a);near(b.data('stok_arpa'),720);
+});
+test('Alıştan önce tartım girilemez',()=>{
+ const a=start();a.calc({...plan,p1_alisTarihi:'2026-12-02',tartim_tarih_1:'2026-12-01',tartim_kg_1:200});
+ a.run('tartimKaydet(1)');assert.equal(a.data('tartim_p1'),null);near(+a.val('p1_kg'),436.4);
+});
+test('Süt satışında toplam üretim, girilen sağımdan az olamaz',()=>{
+ const a=herd();a.set({v21MilkCow:'TR-01',v21AM:15,v21PM:12});a.run('v21MilkSave()');
+ a.set({sutSatisTarih:'2026-12-24',sutSatisToplam:15,sutMandiraLt:12,sutMandiraFiyat:20});
+ a.run('sutSatisKaydet()');assert.equal(a.data('sutSatis'),null);near(a.run('v21ReportData(v21Today(),v21Today()).liters'),27);
+});
+test('Buzağı kaydında küpe büyük küçük harfle tekrar edilemez',()=>{
+ const a=herd();a.set({v21CalfTag:'tr-01',v21CalfMother:'TR-02',v21CalfDate:'2026-12-23',v21CalfWeight:38,v21CalfSex:'Dişi'});
+ a.run('v21CalfSave()');assert.equal(a.data('inekler').length,4);
+});
+test('Eski kuruya çıkarma kaydı yeni doğumu ve aktif grubu geri alamaz',()=>{
+ const a=herd();a.set({v21ReproCow:'TR-02',v21ReproDate:'2026-12-18',v21ReproType:'Doğum'});a.run('v21ReproSave()');
+ a.set({v21ReproDate:'2026-10-15',v21ReproType:'Kuruya çıkarma'});a.run('v21ReproSave()');
+ assert.equal(a.data('inekler')[1].durum,'Sağmal');
+});
+test('Sağlık gideri aynı kayıtla iki kez oluşamaz',()=>{
+ const a=herd();a.set({v21HealthCow:'TR-02',v21HealthDate:'2026-12-20',v21HealthType:'Veteriner',v21HealthCost:350});
+ a.run('v21HealthSave();v21HealthSave()');near(a.run("v21ReportData('2026-12-01',v21Today()).expense"),350);
+});
+
+test('14 günlük alımda 600 kg açık, 43 kg torba ile 14 torba. 7 gün için sipariş yok',()=>{
+ const a=mixed();const price=a.run("yemListesi.find(y=>y.id==='arpa').fiyat");
+ const r=a.run("stockNeed(yemListesi.find(y=>y.id==='arpa'),14)");
+ near(r.shortage,600);near(r.bags,14);near(r.kg,602);near(r.cost,602*price);
+ const week=a.run("stockNeed(yemListesi.find(y=>y.id==='arpa'),7)");
+ near(week.kg,0);
+ a.run("localStorage.setItem(APP_PREFIX+'stok_birim_arpa','kg')");
+ near(a.run("stockNeed(yemListesi.find(y=>y.id==='arpa'),14).kg"),600);
+ a.run("aktifIsletme.tur='damizlik';stokGoster()");
+ near(a.run("stockNeed(yemListesi.find(y=>y.id==='arpa')).days"),40);
+ a.run("aktifIsletme.tur='besi';stokGoster()");
+ near(a.run("stockNeed(yemListesi.find(y=>y.id==='arpa')).days"),10);
+});
+test('Karma işletmede damızlık tüketimi bir kere kaydedilir, ertesi gün yalnız besi düşer',()=>{
+ const a=mixed();a.set({v21Group:'Sağmal'});a.run("v21FeedRender();v21Consume();v21Consume()");
+ near(a.data('stok_arpa'),780);assert.equal(a.data('v21FeedLedger').length,1);
+ const b=nextDay(a);near(b.data('stok_arpa'),700);
+});
+test('Satış kaydından sonra toplamı taşıran yeni sağım engellenir, mevcut kayıt korunur',()=>{
+ const a=herd();a.set({v21MilkCow:'TR-01',v21AM:10,v21PM:8,v21Discard:2});a.run('v21MilkSave()');
+ a.set({sutSatisTarih:'2026-12-24',sutSatisToplam:25,sutMandiraLt:20,sutMandiraFiyat:15});a.run("sutSatisKaydet()");
+ a.set({v21MilkCow:'TR-02',v21AM:9,v21PM:1,v21Discard:0});a.run('v21MilkSave()');
+ assert.equal(a.data('v21Milk').length,1);near(a.data('sutSatis')[0].toplamGelir,300);
+ a.set({v21AM:6});a.run('v21MilkSave()');assert.equal(a.data('v21Milk').length,2);
+ near(a.run("v21ReportData(v21Today(),v21Today()).liters"),25);
+});
+test('Hayvan geçmişi sadece seçilen küpeye ait, eksik sağım filtresi ve arınma notu',()=>{
+ const a=herd();a.run("v21Write('v21Health',[{kupe:'TR-01',tarih:'2026-12-20',type:'Tedavi',note:'<not>',until:'2026-12-25'}]);v21Write('v21Milk',[{tarih:v21Today(),kupe:'TR-01',am:15,pm:6,discard:0}]);showMissing()");
+ assert.doesNotMatch(a.field('inekListesiAlan').innerHTML,/TR-01|D-03/);assert.match(a.field('inekListesiAlan').innerHTML,/TR-02/);
+ assert.match(a.run("cowHistory('TR-01')"),/&lt;not&gt;/);assert.doesNotMatch(a.run("cowHistory('TR-02')"),/Tedavi/);
+ assert.equal(a.run("milkForSale(v21Today()).tags[0]"),'TR-01');
+});
+test('Son tartım sonrası sürü hareketi olduğunda eski sürünün artışını güncel gibi sunma',()=>{
+ const a=start();a.calc(plan);a.run("v21Write('tartim_p1',[{id:1,kg:400,tarih:'2026-12-10'},{id:2,kg:413,tarih:'2026-12-20'}]);tartimListele(1)");
+ assert.match(a.field('tartim_ozet_p1').innerHTML,/-0,1 kg\/gün/);
+ a.run('v14Movement(1);tartimListele(1)');assert.match(a.field('tartim_ozet_p1').innerHTML,/Sürü veya dönem/);
+});

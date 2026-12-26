@@ -1,12 +1,10 @@
-### Damızlık
-- Sürü ekranında günlük süt, sağım kaydı girilen hayvan sayısı, kaydedilen yem gideri ve gelir–gider farkı birlikte görünür. Gün özetinde son 7 günün süt grafiği var.
-- Küpe veya ırkla arayın. Sağmal, kuru, düve ya da buzağı grubuna dokunarak listeyi süzün. Hayvan kartından sağım, sağlık ve üreme ekranlarına geçin.
-- Aynı tarih ve hayvanı seçtiğinizde kayıtlı sağım değerleri açılır. Akşam sütünü eklediğinizde sabah kaydı korunur.
-- Grup yem planında toplam ve hayvan başına miktarı, saman hariç tüketimi ve maliyeti görebilirsiniz. Planı kaydetmek stoktan düşmez.
-- Grup sayısı değiştiğinde toplam yem korunur. Uyarıdaki yeni başına miktarı kontrol edin ve gerekirse planı düzenleyip kaydedin.
+### Besi ve damızlık
+- Stok ve Damızlık → Yem ekranlarındaki Yem alım planı, aktif grupların 7, 14 veya 30 günlük ihtiyacını gösterir. Torbayla alınan yemler tam torbaya yuvarlanır. Fiyat eksikse toplam tutar gösterilmez.
+- Karma işletmede stok süresi her iki grubu da hesaba katar. Damızlık tüketimi ancak kaydettiğinizde stoktan düşer. Besi için mevcut gerçek veya tahmini tüketim ayarınız korunur.
+- Tartım ekranı, gerçekleşen artış ile aylık plandan gelen günlük hedefi karşılaştırır. Hedef tarihini değiştirmez. Alıştan önce tartım girilemez.
+- Sürüde sağım kaydı olmayanları filtreleyin. Hayvan kartında Detay ile sağım, sağlık, tohumlama ve üreme geçmişini görün.
+- Süt satışında kayıtlı toplamı kullanabilir, ayrılan sütü ve kalanı kontrol edebilirsiniz. Girilen sağım ve bildirilen toplam arasında çelişki varsa kayıt uyarısı çıkar.
+- Tekrarlanan sağlık giderlerine, mükerrer küpelere ve eski üreme kayıtlarının güncel grubu değiştirmesine karşı kontroller eklendi.
 
-### Besi
-- Patokta alıştan bugüne geçen gün ve tahmini kesime kalan gün yan yana görünür. Gün sayısına dokunarak alış tarihini düzenleyin. Farklı günlerde gelen hayvanlarda süre patokun ortak tarihine göre hesaplanır.
-
-### Güncelleme
-Önce verilerinizi yedekleyin. Mevcut uygulamayı kaldırmadan güncelleyin. Play Protect engellerse kurulumu durdurun ve korumayı açık bırakın. Gerçek cihazda Google oturumu ve Play Protect sonucu doğrulanmadı.
+### Güncellemeden önce
+Mevcut sürümden JSON yedek alın. Uygulamayı kaldırmadan güncelleyin. Geçmiş kayıtlar otomatik olarak silinmez. Önceden yanlış girilmiş kayıtları ayrıca kontrol edin. Play Protect engellerse kurulumu durdurun, korumayı kapatmayın. Fiziksel telefonda Google girişi ve Play Protect sonucu doğrulanmadı.
