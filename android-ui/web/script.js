@@ -1487,7 +1487,7 @@ function gunlukOtomatikGuncelle() {
             // 2) Aktif patokların kilosunu ve TAHMİNİ KÜMÜLATİF YEM MALİYETİNİ güncelle
             for (let i = 1; i <= patokSayisi; i++) {
                 let aktifEl = document.getElementById('p' + i + '_aktif');
-                if ((aktifEl && !aktifEl.checked) || !patokHayvanSayisi(i)) continue;
+                if (aktifIsletme?.tur==='damizlik' || (aktifEl && !aktifEl.checked) || !patokHayvanSayisi(i)) continue;
 
                 let kgEl = document.getElementById('p' + i + '_kg');
                 let mevcutKg = parseFloat(kgEl ? kgEl.value : 0) || 0;
@@ -2305,7 +2305,7 @@ function renderSupply(){
     for(const id of ['besi','dam']){
         const panel=v21El('order-'+id);if(!panel)continue;
         const cover=v21El('cover-'+id);
-        cover.textContent=lines.length?'En az '+lines[0].days+' gün':'Plan yok';
+        cover.textContent=!lines.length?'Plan yok':lines[0].days===0?'Bugün eksik':'En az '+lines[0].days+' gün';
         cover.classList.toggle('low',!!lines.length&&lines[0].days<=7);
         v21El('supply-'+id).querySelectorAll('[data-days]').forEach(b=>b.setAttribute('aria-pressed',String(+b.dataset.days===orderDays)));
         panel.innerHTML=lines.length?`<div class="order-total"><span>${orderDays} gün · ${count} kalem alınacak</span><b>${missing?'Fiyat eksik':v21Fmt(cost)+' ₺'}</b></div>${rows}`:'<p>Gün hesabı için aktif bir gruba yem planı girin.</p>';
@@ -2907,6 +2907,7 @@ function tohumlamaListele() {
     let bugun = new Date(); bugun.setHours(0,0,0,0);
     let tablo = document.createElement('table'); tablo.className = 'saglik-tablo'; tablo.style.minWidth = '600px';
     tablo.innerHTML = `<tr><th>Küpe</th><th>Tohumlama</th><th>Boğa Kodu</th><th>Tahmini Doğum</th><th>Durum</th><th>İşlem</th></tr>`;
+    const latest=reproductionStates();
     kayitlar.forEach(k => {
         let tTarih = new Date(k.tarih); let dogumTarih = new Date(tTarih); dogumTarih.setDate(dogumTarih.getDate() + 283);
         let kalanGun = Math.round((dogumTarih - bugun) / (1000 * 60 * 60 * 24));
@@ -2914,7 +2915,7 @@ function tohumlamaListele() {
         if (kalanGun < 0) { durumMetni = `<span style="color:var(--red); font-weight:700;">Doğum Gerçekleşmiş Olmalı</span>`; }
         else if (kalanGun <= 60) { durumMetni = `<span style="color:var(--amber); font-weight:700;">Kuruya Çıkar (Kalan: ${kalanGun} Gün)</span>`; bgRenk = "background-color: var(--amber-soft);"; }
         else { durumMetni = `<span style="color:var(--blue); font-weight:600;">Tahmini doğum (${kalanGun} Gün)</span>`; }
-        const state=v21LatestRepro(k.kupe);
+        const state=latest(k.kupe);
         if(state.service?.id!==k.id)durumMetni="Geçmiş / kapanmış kayıt";else if(state.status!=="Gebe")durumMetni="Gebelik doğrulanmadı";
         let tr = document.createElement('tr'); tr.style.cssText = bgRenk;
         tr.innerHTML = `<td><strong>${escapeHTML(k.kupe)}</strong></td><td>${tTarih.toLocaleDateString('tr-TR')}</td><td>${escapeHTML(k.sperma || '-')}</td><td style="font-weight:700; color:var(--purple);">${dogumTarih.toLocaleDateString('tr-TR')}</td><td>${durumMetni}</td><td></td>`;
@@ -3962,8 +3963,9 @@ function gorevMerkeziniGuncelle() {
         }
     });
 
+    const latest=reproductionStates();
     if(aktifIsletme?.tur!=='besi')for(const c of v21Active()){
-        const state=v21LatestRepro(c.kupe);
+        const state=latest(c.kupe);
         const date=state.status==='Gebe'?state.due:state.status==='Kontrol bekliyor'?state.check:null;
         if(!date)continue;
         const left=v20GunNo(date)-v20GunNo(v21Today());
@@ -4306,10 +4308,22 @@ function v21Commit(){
     setTimeout(()=>{if(herdSaveCount===id)msg.hidden=true},1900);
 }
 let herdSaveCount=0;
-function v21LatestRepro(kupe,today=v21Today()){
- const ai=v21Read('tohumlama').filter(r=>r.kupe===kupe&&r.tarih<=today).map(r=>({...r,type:'Tohumlama'}));
- const ev=v21Read('v21Repro').filter(r=>r.kupe===kupe&&r.tarih<=today);
- const all=[...ai,...ev].sort((a,b)=>a.tarih.localeCompare(b.tarih)||(Number(a.created||a.id)||0)-(Number(b.created||b.id)||0));
+function reproductionStates(today=v21Today()){
+    const events=new Map();
+    for(const key of ['tohumlama','v21Repro'])for(const e of v21Read(key)){
+        if(e.tarih>today)continue;
+        if(!events.has(e.kupe))events.set(e.kupe,[]);
+        events.get(e.kupe).push(key==='tohumlama'?{...e,type:'Tohumlama'}:e);
+    }
+    const cache=new Map();
+    return kupe=>{
+        if(!cache.has(kupe))cache.set(kupe,reproductionResult(events.get(kupe)||[]));
+        return cache.get(kupe);
+    };
+}
+function v21LatestRepro(kupe,today=v21Today()){return reproductionStates(today)(kupe)}
+function reproductionResult(list){
+ const all=list.sort((a,b)=>a.tarih.localeCompare(b.tarih)||(Number(a.created||a.id)||0)-(Number(b.created||b.id)||0));
  let service=null,status='Kayıt yok';for(const r of all){if(r.type==='Tohumlama'){service=r;status='Kontrol bekliyor'}else if(r.type==='Gebelik pozitif'){status='Gebe'}else if(['Gebelik negatif','Doğum','Düşük'].includes(r.type)){status=r.type;service=null}}
  return {status,service,due:service?v21AddDays(service.tarih,283):null,check:service?v21AddDays(service.tarih,30):null};
 }
@@ -4354,7 +4368,7 @@ function v21Range(){return [v21Val('v21From')||'0000-01-01',v21Val('v21To')||v21
 function v21ReportData(from,to){const within=r=>r.tarih>=from&&r.tarih<=to,rows=v21FinancialRows().filter(within),milk=v21Read('v21Milk').filter(within),sales=v21Read('sutSatis').filter(within);const byDay={};for(const s of sales)byDay[s.tarih]=(byDay[s.tarih]||0)+Number(s.toplamLt||0);const actual={};for(const m of milk)actual[m.tarih]=(actual[m.tarih]||0)+m.am+m.pm;for(const [d,n] of Object.entries(actual))byDay[d]=Math.max(n,byDay[d]||0);const sum=k=>rows.reduce((s,r)=>s+Number(r[k]||0),0);return {rows,income:sum('income'),expense:sum('expense'),cash:sum('cash'),liters:Object.values(byDay).reduce((s,n)=>s+n,0)}}
 function v21FinanceRender(){const [from,to]=v21Range();if(from>to){v21El('v21FinanceReport').textContent='Başlangıç bitişten sonra olamaz.';return}const r=v21ReportData(from,to);v21Table('v21FinanceReport',['Tarih','Tür','Gelir TL','Maliyet TL','Yem alımı TL','Açıklama'],r.rows.map(x=>[x.tarih,x.type,v21Fmt(x.income),v21Fmt(x.expense),v21Fmt(x.cash),x.note]));const p=document.createElement('p');p.className='result-box';p.textContent=`Gelir ${v21Fmt(r.income)} TL · Kayıtlı maliyet ${v21Fmt(r.expense)} TL · Fark ${v21Fmt(r.income-r.expense)} TL · Yem alımı (nakit) ${v21Fmt(r.cash)} TL · Üretim ${v21Fmt(r.liters)} L · Litre başı kayıtlı maliyet ${r.liters?v21Fmt(r.expense/r.liters)+' TL':'—'}`;v21El('v21FinanceReport').prepend(p);v21Combined(from,to)}
 function v21FinanceCSV(){const [from,to]=v21Range();if(from>to)return alert('Tarih aralığını kontrol edin.');excelIndir('damizlik-gider',['Tarih','Kategori','Gelir TL','Maliyet TL','Yem alımı TL','Not'],v21ReportData(from,to).rows.map(x=>[x.tarih,x.type,x.income,x.expense,x.cash,x.note]))}
-function v21Dashboard(){const el=v21El('v21Dashboard');if(!el)return;const cows=v21Active(),today=v21Today(),milk=v21Read('v21Milk').filter(x=>x.tarih===today),liters=milk.reduce((s,x)=>s+x.am+x.pm,0),n=cows.filter(x=>x.durum==='Sağmal').length,states=cows.map(c=>({c,...v21LatestRepro(c.kupe)})),r=v21ReportData(today,today),cost=v21Read('v21FeedLedger').filter(r=>r.tarih===today).reduce((s,x)=>s+x.total,0),alerts=[];for(const s of states){if(s.status==='Gebe'&&s.due&&s.due<=v21AddDays(today,60))alerts.push(`${s.c.kupe}: tahmini doğum ${s.due}${s.c.durum==='Sağmal'?' · kuruya çıkarma planını kontrol edin':''}`);if(s.status==='Kontrol bekliyor'&&s.check<=today)alerts.push(`${s.c.kupe}: gebelik kontrolü bekliyor`)}for(const c of cows.filter(c=>c.durum==='Sağmal')){const prev=v21Read('v21Milk').filter(m=>m.kupe===c.kupe).sort((a,b)=>b.tarih.localeCompare(a.tarih));if(prev.length>1&&prev[0].tarih===today&&prev[1].tarih===v21AddDays(today,-1)){const a=prev[1].am+prev[1].pm,b=prev[0].am+prev[0].pm;if(a>0&&b<a*0.8&&(prev[0].pm>0||!prev[1].pm)&&(prev[0].am>0||!prev[1].am))alerts.push(`${c.kupe}: dünkü kayda göre süt %${Math.round((1-b/a)*100)} azaldı; sağım kaydını ve hayvanı kontrol edin.`)}}for(const h of v21Read('v21Health'))if(h.tarih<=today&&h.until>=today&&cows.some(c=>c.kupe===h.kupe))alerts.push(`${h.kupe}: süt arınma kaydı ${h.until} tarihine kadar`);herdDashboard(el,{cows,today,milk,liters,n,states,r,cost,alerts});}
+function v21Dashboard(){const el=v21El('v21Dashboard');if(!el)return;const cows=v21Active(),today=v21Today(),milk=v21Read('v21Milk').filter(x=>x.tarih===today),liters=milk.reduce((s,x)=>s+x.am+x.pm,0),n=cows.filter(x=>x.durum==='Sağmal').length,latest=reproductionStates(),states=cows.map(c=>({c,...latest(c.kupe)})),r=v21ReportData(today,today),cost=v21Read('v21FeedLedger').filter(r=>r.tarih===today).reduce((s,x)=>s+x.total,0),alerts=[];for(const s of states){if(s.status==='Gebe'&&s.due&&s.due<=v21AddDays(today,60))alerts.push(`${s.c.kupe}: tahmini doğum ${s.due}${s.c.durum==='Sağmal'?' · kuruya çıkarma planını kontrol edin':''}`);if(s.status==='Kontrol bekliyor'&&s.check<=today)alerts.push(`${s.c.kupe}: gebelik kontrolü bekliyor`)}const dairyLog=v21Read('v21Milk');for(const c of cows.filter(c=>c.durum==='Sağmal')){const prev=dairyLog.filter(m=>m.kupe===c.kupe).sort((a,b)=>b.tarih.localeCompare(a.tarih));if(prev.length>1&&prev[0].tarih===today&&prev[1].tarih===v21AddDays(today,-1)){const a=prev[1].am+prev[1].pm,b=prev[0].am+prev[0].pm;if(a>0&&b<a*0.8&&(prev[0].pm>0||!prev[1].pm)&&(prev[0].am>0||!prev[1].am))alerts.push(`${c.kupe}: dünkü kayda göre süt %${Math.round((1-b/a)*100)} azaldı; sağım kaydını ve hayvanı kontrol edin.`)}}for(const h of v21Read('v21Health'))if(h.tarih<=today&&h.until>=today&&cows.some(c=>c.kupe===h.kupe))alerts.push(`${h.kupe}: süt arınma kaydı ${h.until} tarihine kadar`);herdDashboard(el,{cows,today,milk,liters,n,states,r,cost,alerts});}
 function v21Refresh(){if(!v21El('v21Dashboard'))return;const cows=v21Active(),female=cows.filter(c=>c.cinsiyet!=='Erkek'&&c.durum!=='Buzağı');const opts=a=>a.map(c=>[c.kupe,c.kupe+' · '+c.durum]);for(const [id,a] of [['v21MilkCow',cows.filter(c=>c.durum==='Sağmal')],['v21ReproCow',female],['tohumlamaInekSec',female],['v21CalfMother',female],['v21HealthCow',cows],['v21TransferCow',cows.filter(c=>c.durum==='Buzağı'&&c.cinsiyet==='Erkek')]])v21Select(id,id==='v21MilkCow'?a.map(c=>[c.kupe,c.kupe]):opts(a));v21Select('v21TransferPatok',Array.from({length:patokSayisi},(_,i)=>[i+1,'Patok '+(i+1)]));v21Select('v21StockFeed',yemListesi.map(y=>[y.id,y.ad]));for(const id of ['v21FeedDate','v21MilkDate','v21CalfDate','v21ReproDate','v21HealthDate','v21FinDate','v21To','tohumTarihi'])if(!v21Val(id))v21El(id).value=v21Today();if(!v21Val('v21From'))v21El('v21From').value=v21Today().slice(0,7)+'-01';v21El('v21Group').onchange=v21FeedRender;v21El('v21MilkCow').onchange=milkLoad;v21El('v21MilkDate').onchange=milkLoad;for(const id of ['v21AM','v21PM','v21Discard'])v21El(id).oninput=milkTotal;v21El('v21StockFeed').onchange=v21StockLoad;v21El('v21Unit').onchange=v21StockUnit;v21El('v21Bag').onchange=v21StockBag;v21Dashboard();v21Profiles();stokGoster();gorevMerkeziniGuncelle();salePreview();tohumlamaListele();v21FeedRender();v21StockLoad();milkLoad();v21FinanceRender();const sort=a=>a.sort((x,y)=>y.tarih.localeCompare(x.tarih));const milk=sort(v21Read('v21Milk'));const month=v21Today().slice(0,7);const mm=milk.filter(m=>m.tarih.startsWith(month));const sum=mm.reduce((n,m)=>n+m.am+m.pm,0),disc=mm.reduce((n,m)=>n+m.discard,0);v21El('v21MilkMonthly').textContent=`${month} · Kayıtlı üretim ${v21Fmt(sum)} L · Ayrılan ${v21Fmt(disc)} L · ${new Set(mm.map(m=>m.tarih)).size} kayıtlı gün`;v21Table('v21MilkHistory',['Tarih','Küpe','Sabah L','Akşam L','Toplam L','Ayrılan L'],milk.map(x=>[x.tarih,x.kupe,x.am,x.pm,v21Fmt(x.am+x.pm),x.discard]),i=>[['Düzenle',()=>{const x=milk[i];v21El('v21MilkCow').value=x.kupe;for(const [k,id] of [['tarih','v21MilkDate'],['am','v21AM'],['pm','v21PM'],['discard','v21Discard']])v21El(id).value=x[k];milkTotal();v21El('v21MilkCow').scrollIntoView?.({block:'center'})}]]);const repro=sort(v21Read('v21Repro'));v21Table('v21ReproHistory',['Tarih','Küpe','İşlem','Not'],repro.map(x=>[x.tarih,x.kupe,x.type,x.note]));const calf=v21Read('inekler').filter(c=>c.durum==='Buzağı'||c.dogumKg);v21Table('v21CalfList',['Küpe','Anne','Doğum','Cinsiyet','Doğum kg','Ağız sütü L','Sütten kesme','Durum'],calf.map(c=>[c.kupe,c.anne,c.dogum,c.cinsiyet,c.dogumKg,c.agizSutu,c.sutKesme,c.durum]));const health=sort(v21Read('v21Health'));v21Table('v21HealthHistory',['Tarih','Küpe','İşlem','Açıklama','Kg','Arınma bitişi','Gider TL'],health.map(x=>[x.tarih,x.kupe,x.type,x.note,x.kg||'—',x.until,v21Fmt(x.cost)]));const feed=sort(v21Read('v21FeedLedger'));v21Table('v21FeedHistory',['Tarih','Grup','Baş','Yemler (kg)','Maliyet TL','TL/baş'],feed.map(x=>[x.tarih,x.group,x.n,x.items.map(y=>`${y.ad}: ${v21Fmt(y.kg)}`).join(' · '),v21Fmt(x.total),v21Fmt(x.total/x.n)]));}
 
 function v21Combined(from,to){const el=v21El('v21Combined');if(!el)return;if(aktifIsletme?.tur!=='karma'){el.textContent='Besi karşılaştırması yalnızca karma işletmede gösterilir.';return}const d=v21ReportData(from,to),r=v20GecmisKayitlari(...v20HamKayitlar(),from,to),b=v20Ozet(r.rows);el.textContent=`Damızlık kayıtlı maliyet ${v21Fmt(d.expense)} TL · Besi gerçek yem ${v21Fmt(b.gercek)} TL · Besi tahmini yem ${v21Fmt(b.tahmin)} TL · Besi manuel harcama ${v21Fmt(b.manuel)} TL (yem alımı ${v21Fmt(b.yemAlimi)} TL dahil). Tahmini ve gerçekleşen maliyetleri, alış harcamalarını ve gerçekleşmemiş kesim kârını birleştirerek net kâr üretilmez.`}
@@ -4391,11 +4405,12 @@ function v21Profiles(){
     const today=v21Today(), logged=new Map(v21Read('v21Milk').filter(x=>x.tarih===today).map(x=>[x.kupe,x]));
     const list=all.filter(c=>(g==='all'||(g==='missing'?c.durum==='Sağmal'&&!logged.has(c.kupe):g==='out'?!v21InSurvival(c):g?c.durum===g:v21InSurvival(c))) &&
         [c.kupe,c.irk].some(x=>String(x||'').toLocaleLowerCase('tr').includes(q)));
+    const latest=reproductionStates();
     const dates=v21Read('v21Health').filter(x=>x.until>=today && x.tarih<=today);
     const e=escapeHTML;
     box.innerHTML=list.map((c,i)=>{
         const active=v21InSurvival(c), milk=logged.get(c.kupe), female=c.cinsiyet!=='Erkek'&&c.durum!=='Buzağı';
-        const state=female?v21LatestRepro(c.kupe):{};
+        const state=female?latest(c.kupe):{};
         const sub=[c.irk,c.cinsiyet,c.laktasyon?c.laktasyon+'. laktasyon':''].filter(Boolean).join(' · ');
         const info=[milk?'Bugün '+v21Fmt(milk.am+milk.pm)+' L':c.durum==='Sağmal'?'Sağım girilmedi':'',state.status==='Gebe'?'Gebe'+(state.due?' · '+prettyDay(state.due):''):'',c.durum==='Buzağı'&&v20TarihGecerli(c.dogum)&&c.dogum<=today?(v20GunNo(today)-v20GunNo(c.dogum))+' günlük':''].filter(Boolean).join(' · ');
         const badge=dates.some(t=>t.kupe===c.kupe)?'<span class="hold">Arınma kaydı var</span>':'';
