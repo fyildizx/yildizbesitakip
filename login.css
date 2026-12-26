@@ -1,0 +1,26 @@
+.auth-container{min-height:100vh;min-height:100dvh;background:linear-gradient(150deg,#0d2630,#104b3c);padding:clamp(10px,4vw,26px);align-items:flex-start}
+.auth-card{margin:auto;padding:24px;max-width:404px;border-radius:22px}
+.auth-card [hidden]{display:none!important}
+.auth-card .auth-logo{width:48px;height:48px;margin-bottom:10px}
+.auth-card h3{font-size:22px;line-height:1.25}
+.auth-card .auth-subtitle{font-size:14px;color:#485e59;margin:6px 0 18px}
+.auth-card label{text-align:left;color:#263e39;font-size:13px}
+.auth-card input{height:48px;font-size:16px;padding:10px 12px;margin:0 0 12px}
+.auth-card button{min-height:46px;font-size:15px;touch-action:manipulation}
+.auth-card button:disabled{opacity:.58;cursor:wait}
+.auth-card button:focus-visible{outline:3px solid #67aff0;outline-offset:2px}
+.auth-card .passwrap{position:relative}
+.auth-card #auth-sifre{padding-right:78px}
+.auth-card #btn-show{position:absolute;top:1px;right:2px;width:72px;font-size:13px;color:#08654f;background:transparent;padding:0 5px}
+.auth-card #btn-google,.auth-card #btn-kayit,.auth-card #btn-back{background:#fff;color:#153735;border:1px solid #b8ccc6}
+.auth-card #btn-google{color:#213344;font-weight:550;border-color:#c7d1dc;display:flex;justify-content:center;align-items:center;gap:9px}
+.auth-card .auth-divider{font-size:12px;color:#566c66;margin:12px 0}
+.auth-card #btn-giris{background:#06654d}
+.auth-card #btn-kayit{background:#f1f8f5}
+.auth-card #btn-back{margin-top:10px}
+.auth-card #btn-forgot{background:transparent;color:#08634f;margin:3px 0;font-size:14px}
+.auth-card #auth-hata{text-align:left;font-size:14px;padding:10px 12px;margin:0 0 12px;border-radius:9px;overflow-wrap:anywhere;background:#fff2ee;color:#942c11}
+.auth-card #auth-hata[data-kind="info"]{background:#eaf5ff;color:#184b73}
+.auth-card #auth-hata[data-kind="ok"]{background:#e3f8ec;color:#075c3e}
+.auth-card #app-version{display:block;background:transparent;margin:8px auto 0;border:none;border-top:1px solid #e2ebe6;border-radius:0;color:#42635b;font-size:13px;font-weight:500;padding:10px 0 0;min-height:44px}
+@media(max-height:700px),(max-width:350px){.auth-card{padding:17px}.auth-container{padding:10px}.auth-card .auth-subtitle{margin-bottom:12px}.auth-card .auth-logo{width:39px;height:39px}.auth-card h3{font-size:20px}}

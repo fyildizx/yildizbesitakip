@@ -1,98 +1,101 @@
 <!DOCTYPE html>
-<html lang="tr">
+<html lang="tr" data-login="web">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Yıldız Çiftlik Yönetim Sistemi</title>
-    <link rel="manifest" href="manifest.json">
+    <title>Yıldız Çiftlik</title>
+    <link rel="manifest" href="manifest.json?v=128">
     <meta name="theme-color" content="#0f172a">
-    <link rel="stylesheet" href="style.css?v=21">
+    <link rel="stylesheet" href="style.css?v=128">
+    <link rel="stylesheet" href="mobile.css?v=128">
+    <link rel="stylesheet" href="login.css?v=128">
+    <meta name="description" content="Patok, yem stoku, damızlık ve işletme giderlerini takip edin.">
 </head>
 <body>
 
 <div id="yukleniyor-ekrani">
     <div class="loader-spinner"></div>
-    <span style="font-weight: 700; font-size: 17px; letter-spacing: -0.2px;">Yıldız Çiftlik Yükleniyor</span>
+    <span style="font-weight: 700; font-size: 17px; letter-spacing: -0.2px;">Yıldız Çiftlik yükleniyor</span>
     <span style="font-size: 12px; color: #94a3b8;">Bulut verileri kontrol ediliyor...</span>
 </div>
 
 <div id="auth-ekrani" class="auth-container" style="display:none;">
-    <div class="auth-card">
-        <div class="auth-logo">🌾</div>
-        <h3>Yıldız Çiftlik</h3>
-        <p class="auth-subtitle">Besi, Damızlık ve Finans Yönetim Platformu</p>
-        <input type="email" id="auth-email" placeholder="E-posta adresiniz">
-        <input type="password" id="auth-sifre" placeholder="Şifreniz">
-        <button type="button" id="btn-giris" onclick="girisYap()" class="btn-primary">Giriş Yap</button>
-        <button type="button" id="btn-kayit" onclick="kayitOl()" class="btn-secondary" style="margin-top:8px;">Yeni Hesap Oluştur</button>
-        <button type="button" class="btn-secondary" onclick="sifreSifirla()">Şifremi unuttum</button><div class="auth-divider">veya</div>
-        <button type="button" id="btn-google" onclick="googleIleGiris()" class="btn-blue">Google ile Devam Et</button>
-        <button type="button" id="btn-test-giris" onclick="gelistiriciGiris()" class="btn-pill" style="display:none; width:100%; margin-top:10px; padding:10px;">Geliştirici / Test Girişi</button>
-        <p id="auth-hata" style="color:#dc2626; font-size:12px; margin-top:12px; font-weight:600;"></p>
+  <section class="auth-card" aria-labelledby="auth-title">
+    <img class="auth-logo" src="logo.png" width="54" height="54" alt="">
+    <h3 id="auth-title">Yıldız Çiftlik</h3>
+    <p id="auth-description" class="auth-subtitle">Çiftlik hesabına giriş yap.</p>
+    <div id="google-row">
+      <button id="btn-google" type="button">Google ile devam et</button>
+      <div class="auth-divider">veya e-posta ile</div>
     </div>
+    <form id="loginForm" novalidate>
+      <label for="auth-email">E-posta adresi</label>
+      <input id="auth-email" type="email" inputmode="email" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="ornek@gmail.com" required>
+      <div id="password-row">
+        <label for="auth-sifre">Şifre</label>
+        <div class="passwrap">
+          <input type="password" id="auth-sifre" autocomplete="current-password" placeholder="Uygulama şifren" required>
+          <button type="button" id="btn-show" aria-pressed="false">Göster</button>
+        </div>
+      </div>
+      <div id="confirm-row" hidden>
+        <label for="auth-confirm">Şifreyi tekrarla</label>
+        <input type="password" id="auth-confirm" autocomplete="new-password" placeholder="Yeni şifreni tekrar gir" disabled>
+      </div>
+      <p id="auth-hata" role="status" aria-live="polite" aria-atomic="true" hidden></p>
+      <button id="btn-giris" type="submit" class="btn-primary">Giriş yap</button>
+    </form>
+    <button type="button" id="btn-forgot">Şifremi unuttum</button>
+    <button type="button" id="btn-kayit">Yeni hesap oluştur</button>
+    <button type="button" id="btn-back" hidden>Giriş ekranına dön</button>
+    <button type="button" id="btn-test-giris" onclick="gelistiriciGiris()" class="btn-pill" style="display:none;margin-top:10px">Geliştirici / Test Girişi</button>
+    <button type="button" id="app-version">Web 1.2.8 · Android APK indir</button>
+  </section>
 </div>
 
 <div id="ana-uygulama" style="display:none;">
     <header class="app-header">
         <div class="app-header-inner">
             <div class="brand-wrap">
-                <div class="brand-icon">Y</div>
-                <div>
-                    <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
-                        <span class="brand-title">Yıldız Çiftlik</span>
-                        <button type="button" id="btnIsletmeSecici" class="workspace-btn" onclick="isletmeModalAc()" title="İşletmeleri Yönet">
-                            <span class="workspace-name" id="headerIsletmeAdi">Ana Çiftliğim</span>
-                            <span class="workspace-tur" id="headerIsletmeTur">Karma</span>
-                            <span class="workspace-chevron">▾</span>
-                        </button>
-                    </div>
-                    <div class="sync-badge" id="syncDurumBar">
-                        <span class="sync-dot local" id="syncDot"></span>
-                        <span id="syncMetin" onclick="v18SyncClick()" style="cursor:pointer">Yerel Mod</span>
-                    </div>
-                </div>
+                <button type="button" id="btnIsletmeSecici" class="workspace-btn" onclick="isletmeModalAc()" aria-haspopup="dialog" aria-controls="isletmeModal" title="Çiftlik değiştir">
+                    <span class="farm-emblem"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m1.5 11 3.6-5.2L12 2.5l6.9 3.3 3.6 5.2M3.5 10.8V21h17V10.8M8 21v-9h8v9m-8-9 8 9m-8 0 8-9M10.5 7.8h3"/></svg></span>
+                    <span class="farm-text">
+                        <span class="farm-action">Çiftlik değiştir</span>
+                        <span class="workspace-name" id="headerIsletmeAdi">Ana Çiftliğim</span>
+                    </span>
+                    <span class="workspace-tur" id="headerIsletmeTur">Karma</span>
+                    <span class="workspace-chevron"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></span>
+                </button>
             </div>
             <div class="header-actions">
-                <button type="button" id="btnBildirimZili" class="icon-btn bell-btn" onclick="uyariModalAc()" title="Uyarılar ve Yapılacaklar">
-                    🔔
+                <button type="button" aria-label="Bugünün işleri ve uyarılar" id="btnBildirimZili" class="icon-btn bell-btn" onclick="uyariModalAc()" title="Uyarılar ve Yapılacaklar">
+                    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 9a6 6 0 0 0-12 0c0 6-3 6-3 8h18c0-2-3-2-3-8M10 20a2.5 2.5 0 0 0 4 0"/></svg>
                     <span id="bildirimSayac" class="bell-badge">0</span>
                 </button>
-                <button type="button" class="icon-btn" onclick="yedekAl()" title="JSON Yedek İndir">⬇ Yedek</button>
-                <button type="button" class="icon-btn" onclick="document.getElementById('yedekDosyaInput').click()" title="Yedek Geri Yükle">⬆ Yükle</button>
+                <button class="icon-btn phone" type="button" id="menuToggle" aria-expanded="false" aria-label="Yedekleme ve hesap menüsü" aria-controls="accountMenu"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button>
+                <div id="accountMenu">
+                <button id="update-check" type="button" class="icon-btn" title="Android APK indir">APK indir</button>
+                <button type="button" class="icon-btn" onclick="yedekAl()" title="JSON Yedek İndir">Yedek al</button>
+                <button type="button" class="icon-btn" onclick="document.getElementById('yedekDosyaInput').click()" title="Yedek Geri Yükle">Yedek yükle</button>
                 <button type="button" class="icon-btn icon-btn-danger" onclick="cikisYap()" title="Çıkış Yap">Çıkış</button>
-                <input type="file" id="yedekDosyaInput" accept=".json" style="display:none;" onchange="yedekYukle(event)">
+                </div><input type="file" id="yedekDosyaInput" accept=".json" style="display:none;" onchange="yedekYukle(event)">
             </div>
+        </div>
+        <div class="sync-wrap">
+            <button type="button" class="sync-badge" id="syncDurumBar" onclick="v18SyncClick()">
+                <span class="sync-dot local" id="syncDot"></span>
+                <span id="syncMetin">Yerel Mod</span>
+            </button>
         </div>
     </header>
 
     <div class="container">
 
-        <!-- ÖZET KPI KARTLARI -->
-        <div class="kpi-strip">
-            <div class="kpi-card">
-                <div class="kpi-label">Aktif Besi</div>
-                <div class="kpi-value kpi-blue" id="kpiAktifHayvan">0 Baş</div>
-                <div class="kpi-sub" id="kpiPatokSayisi">0 aktif patok</div>
-            </div>
-            <div class="kpi-card">
-                <div class="kpi-label">Günlük Yem</div>
-                <div class="kpi-value kpi-red" id="kpiGunlukYem">0 ₺</div>
-                <div class="kpi-sub" id="kpiHbYem">0 ₺ / baş</div>
-                <div class="kpi-sub" id="kpiHbSamanHaric">Saman hariç: — (hayvan yok)</div>
-            </div>
-            <div class="kpi-card">
-                <div class="kpi-label">Aylık Yem</div>
-                <div class="kpi-value" id="kpiAylikYem">0 ₺</div>
-                <div class="kpi-sub">30 günlük projeksiyon</div>
-            </div>
-        </div>
-
-        <!-- OTOMATİK GÖREV & UYARI MERKEZİ -->
         <details id="gorevMerkezi" class="gorev-merkezi durum-temiz">
             <summary>
                 <span class="gorev-baslik-sol">
-                    <span>🔔</span>
-                    <span>Bugün Yapılacaklar & Uyarı Merkezi</span>
+                    <span><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 9a6 6 0 0 0-12 0c0 6-3 6-3 8h18c0-2-3-2-3-8M10 20a2.5 2.5 0 0 0 4 0"/></svg></span>
+                    <span>Görevler ve uyarılar</span>
                 </span>
                 <span class="gorev-baslik-sag">
                     <span id="gorevRozet" class="gorev-rozet gorev-rozet-temiz">Tümü Güncel</span>
@@ -104,25 +107,31 @@
 
         <!-- ANA MODÜL SEÇİCİ -->
         <div class="ana-modul-secici" id="anaModulSecici">
-            <button type="button" class="modul-btn aktif-modul" id="btn-besiModulu" onclick="modulDegistir('besiModulu', this)">Besi Yönetimi</button>
+            <button type="button" class="modul-btn aktif-modul" id="btn-besiModulu" onclick="modulDegistir('besiModulu', this)">Besi</button>
             <button type="button" class="modul-btn" id="btn-damizlikModulu" onclick="modulDegistir('damizlikModulu', this)">Damızlık</button>
-            <button type="button" class="modul-btn" id="btn-kesimModulu" onclick="modulDegistir('kesimModulu', this)">Kesim & Geçmiş</button>
+
+            <button type="button" class="modul-btn" id="btn-kesimModulu" onclick="modulDegistir('kesimModulu', this)">Kesim</button>
         </div>
 
         <!-- ═══ BESİ MODÜLÜ ═══ -->
         <div id="besiModulu" class="modul-icerik aktif-modul-icerik">
             <div class="sekme-menu">
-                <button type="button" class="sekme-btn aktif" onclick="sekmeDegistir('rasyonSekmesi', this)">Patoklar (Rasyon & Finans)</button>
-                <button type="button" class="sekme-btn" onclick="sekmeDegistir('stokSekmesi', this)">Stok Takibi</button>
-                <button type="button" class="sekme-btn" onclick="sekmeDegistir('saglikSekmesi', this)">Sağlık & Arınma</button>
-                <button type="button" class="sekme-btn" onclick="sekmeDegistir('giderSekmesi', this)">Gider & Cari</button>
-                <button type="button" class="sekme-btn" onclick="sekmeDegistir('giderGecmisSekmesi', this)">Gider Geçmişi</button>
-                <button type="button" class="sekme-btn" onclick="sekmeDegistir('grafikSekmesi', this)">Grafikler</button>
+                <button type="button" class="sekme-btn aktif" data-section="rasyonSekmesi" onclick="sekmeDegistir('rasyonSekmesi', this)" aria-label="Patoklar (Rasyon & Finans)"><span class="wide">Patoklar (Rasyon & Finans)</span><span class="phone"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 21V9l9-6 9 6v12H3ZM8 21V11h8v10M8 11l8 10M16 11 8 21"/></svg>Patok</span></button>
+                <button type="button" class="sekme-btn" data-section="stokSekmesi" onclick="sekmeDegistir('stokSekmesi', this)" aria-label="Stok Takibi"><span class="wide">Stok Takibi</span><span class="phone"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7l9-4 9 4v10l-9 4-9-4ZM3 7l9 4 9-4M12 11v10M8 5l9 4"/></svg>Stok</span></button>
+                <button type="button" class="sekme-btn" data-section="saglikSekmesi" onclick="sekmeDegistir('saglikSekmesi', this)" aria-label="Sağlık & Arınma"><span class="wide">Sağlık & Arınma</span><span class="phone"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 3h6v6h6v6h-6v6H9v-6H3V9h6Z"/></svg>Sağlık</span></button>
+                <button type="button" class="sekme-btn" data-section="giderSekmesi" onclick="sekmeDegistir('giderSekmesi', this)" aria-label="Gider & Cari"><span class="wide">Gider & Cari</span><span class="phone"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 8H5a2 2 0 0 1 0-4h13v4M3 6v12a2 2 0 0 0 2 2h15V8M21 12h-5a2 2 0 0 0 0 4h5Z"/></svg>Gider</span></button>
+                <button type="button" class="sekme-btn" data-section="giderGecmisSekmesi" onclick="sekmeDegistir('giderGecmisSekmesi', this)" aria-label="Gider Geçmişi"><span class="wide">Gider Geçmişi</span><span class="phone"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 3h14v18l-3-2-4 2-4-2-3 2ZM9 8h6M9 12h6"/></svg>Geçmiş</span></button>
+                <button type="button" class="sekme-btn" data-section="grafikSekmesi" onclick="sekmeDegistir('grafikSekmesi', this)" aria-label="Grafikler"><span class="wide">Grafikler</span><span class="phone"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3v18h18M8 16v-5M13 16V5M18 16V9"/></svg>Grafik</span></button>
             </div>
 
             <!-- 1. PATOKLAR (BİRLEŞİK RASYON + FİNANS + TARTIM) -->
             <div id="rasyonSekmesi" class="sekme-icerik aktif-sekme">
-                <details class="fiyat-akordeon" open>
+                <div id="mobilIslemler">
+                    <div class="pen-picker"><select id="mobilPatok" aria-label="Patok seç"></select><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></div>
+                    <button type="button" id="priceToggle" aria-controls="prices" aria-expanded="false">Fiyatlar ▾</button>
+                    <button type="button" id="addPen" aria-label="Yeni patok ekle">+ Patok</button>
+                </div>
+                <details id="prices" class="fiyat-akordeon" open>
                     <summary>Yem Fiyatları, Dinamik Yemler & Et Fiyatı</summary>
                     <div style="padding: 12px 16px 0; display:flex; flex-wrap:wrap; gap:10px; align-items:flex-end;">
                         <div class="form-group" style="flex:1; min-width:160px; margin-bottom:0;">
@@ -141,14 +150,32 @@
                 </details>
 
                 <div id="patoklar"></div>
-                <div class="buton-grubu">
-                    <button type="button" class="btn-primary" onclick="patokEkle()">+ Yeni Patok Ekle</button>
-                </div>
+                <details class="farm-stats daily-details"><summary>Çiftlik özeti · Tüm patoklar</summary>
+        <div class="kpi-strip">
+            <div class="kpi-card">
+                <div class="kpi-label"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9 2 7v3q0 2 4 2m12-3 4-2v3q0 2-4 2M8 6 5 3v4m11-1 3-3v4M6 10q0-4 6-4t6 4l-1 7H7z"/><rect x="6" y="14" width="12" height="7" rx="3.5" fill="var(--surface)"/><path d="M10 17.5v.4m4-.4v.4M9 10.6v.3m6-.3v.3"/></svg>Aktif besi</div>
+                <div class="kpi-value kpi-blue" id="kpiAktifHayvan">0 Baş</div>
+                <div class="kpi-sub" id="kpiPatokSayisi">0 aktif patok</div>
+            </div>
+            <div class="kpi-card">
+                <div class="kpi-label"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 21 12-12m0 0q-1-6 6-6 0 7-6 6Zm-4 4q-6-2-3-9 5 3 3 9Zm0 0q2 6 9 3-3-5-9-3Zm-4 4Q1 15 4 9q5 3 3 8Zm0 0q2 6 8 3-3-5-8-3Z"/></svg>Günlük yem</div>
+                <div class="kpi-value kpi-red" id="kpiGunlukYem">0 ₺</div>
+                <div class="kpi-sub" id="kpiHbYem">0 ₺ / baş</div>
+
+            </div>
+            <div class="kpi-card">
+                <div class="kpi-label"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4m10-4v4M3 10h18M7 14h2m3 0h1m3 0h1M7 17h2m3 0h1"/></svg>Aylık yem</div>
+                <div class="kpi-value" id="kpiAylikYem">0 ₺</div>
+                <div class="kpi-sub">30 günlük tahmin</div>
+            </div>
+            <div class="summaryFoot" id="kpiHbSamanHaric">Saman hariç: —</div>
+        </div>
                 <div class="result-box" id="genelSonucAlani" style="display:none;"></div>
+                </details>
             </div>
 
             <!-- 2. STOK TAKİBİ (DİNAMİK YEMLERE BAĞLI) -->
-            <div id="stokSekmesi" class="sekme-icerik">
+            <div id="stokSekmesi" class="sekme-icerik"><details class="supply" id="supply-besi"><summary><span>Yem alım planı</span><b id="cover-besi">Stok takibi</b></summary><div class="buy-body"><div class="period" role="group" aria-label="Plan süresi"><button type="button" onclick="stockHorizon(7)" data-days="7">7 gün</button><button type="button" onclick="stockHorizon(14)" data-days="14">14 gün</button><button type="button" onclick="stockHorizon(30)" data-days="30">30 gün</button></div><div id="order-besi"></div><small>Aktif grupların kayıtlı planlarına göre. Torbalar yukarı yuvarlanır. Plan stoktan düşmez.</small></div></details>
                 <div class="panel-card">
                     <h3>Depodaki Mevcut Stoklar (Torba / kg)</h3>
                     <p style="font-size:12px; color:var(--text-muted); margin-top:-4px; margin-bottom:12px;">
@@ -156,7 +183,7 @@
                     </p>
                     <div id="dinamikStokGirdiAlani" class="stok-v17-liste"></div>
                 </div>
-                <div class="panel-card" id="gercekYemPanel"></div>
+                <button type="button" class="revert" hidden id="revert-feed" onclick="undoFarm('feed')"></button><div class="panel-card" id="gercekYemPanel"></div>
                 <div id="stokSonucAlani" style="display:none; margin-top: 14px;"></div>
             </div>
 
@@ -182,7 +209,7 @@
             <!-- 4. GİDER & CARİ TAKİBİ -->
             <div id="giderSekmesi" class="sekme-icerik">
                 <div class="panel-card">
-                    <h3><span>Çiftlik Gideri Ekle</span><button type="button" class="btn-csv" onclick="giderleriCsvIndir()">Excel / CSV İndir</button></h3>
+                    <h3><span>Çiftlik Gideri Ekle</span><button type="button" class="btn-csv" onclick="giderleriCsvIndir()">Excel indir</button></h3>
                     <div class="dortlu-grup">
                         <div class="form-group"><label>Tarih</label><input type="date" id="giderTarih"></div>
                         <div class="form-group"><label>Kategori</label>
@@ -204,11 +231,11 @@
                     <button type="button" id="giderIptalBtn" onclick="v20GiderFormSifirla()" class="btn-pill" hidden>Düzenlemeyi iptal et</button>
                 </div>
                 <div id="giderOzetAlani" class="result-box" style="margin-top:14px; display:none;"></div>
-                <div id="giderListesi" style="margin-top: 14px; overflow-x: auto;"></div>
+                <button type="button" class="revert" hidden id="revert-gider" onclick="undoFarm('gider')"></button><div id="giderListesi" style="margin-top: 14px; overflow-x: auto;"></div>
 
                 <!-- CARİ / ALACAK-VERECEK -->
                 <div class="panel-card" style="margin-top: 22px;">
-                    <h3><span>Cari Hesap (Alacak / Verecek Takibi)</span><button type="button" class="btn-csv" onclick="carileriCsvIndir()">Excel / CSV İndir</button></h3>
+                    <h3><span>Cari Hesap (Alacak / Verecek Takibi)</span><button type="button" class="btn-csv" onclick="carileriCsvIndir()">Excel indir</button></h3>
                     <div class="dortlu-grup">
                         <div class="form-group"><label>Kişi / Firma</label><input type="text" id="cariKisi" placeholder="Örn: Yemci Ahmet / Kasap"></div>
                         <div class="form-group"><label>Tür</label>
@@ -229,9 +256,10 @@
 
             <div id="giderGecmisSekmesi" class="sekme-icerik">
                 <div class="panel-card">
-                    <h3><span>Gider &amp; Yem Maliyeti Geçmişi</span><button type="button" class="btn-csv" onclick="v20GecmisCsv()">Excel / CSV İndir</button></h3>
+                    <h3><span>Gider &amp; Yem Maliyeti Geçmişi</span><button type="button" class="btn-csv" onclick="v20GecmisCsv()">Excel indir</button></h3>
                     <p class="v20-note">Geçmişte kaydedilen fiyatlar kullanılır. Yem alımı (harcama), otomatik tahmini yem maliyeti ve ölçülmüş yem tüketimi ayrı gösterilir; birbirine eklenmez.</p>
                     <div class="v20-periods" role="group" aria-label="Tarih aralığı">
+                        <button type="button" class="btn-pill" onclick="v20Donem(1)">Bugün</button>
                         <button type="button" class="btn-pill" onclick="v20Donem(7)">7 gün</button><button type="button" class="btn-pill" onclick="v20Donem(30)">30 gün</button><button type="button" class="btn-pill" onclick="v20Donem(90)">90 gün</button><button type="button" class="btn-pill" onclick="v20Donem(365)">365 gün</button><button type="button" class="btn-pill" onclick="v20Donem(0)">Tümü</button>
                     </div>
                     <div class="dortlu-grup">
@@ -270,21 +298,13 @@
 
         <!-- ═══ DAMIZLIK MODÜLÜ ═══ -->
         <div id="damizlikModulu" class="modul-icerik">
-            <div id="v21Dashboard" class="panel-card v21-panel"></div>
-            <div class="sekme-menu">
-                <button type="button" class="sekme-btn aktif" onclick="sekmeDegistirDamizlik('inekKayitSekmesi', this)">İnek & Süt</button>
-                <button type="button" class="sekme-btn" onclick="sekmeDegistirDamizlik('damizlikRasyonSekmesi', this)">Damızlık Rasyon</button>
-                <button type="button" class="sekme-btn" onclick="sekmeDegistirDamizlik('sutSatisSekmesi', this)">Süt Satış & Gelir</button>
-                <button type="button" class="sekme-btn" onclick="sekmeDegistirDamizlik('tohumlamaSekmesi', this)">Üreme</button>
-                <button type="button" class="sekme-btn" onclick="sekmeDegistirDamizlik('v21Milk', this)">Sağım Geçmişi</button>
-                <button type="button" class="sekme-btn" onclick="sekmeDegistirDamizlik('v21Calf', this)">Buzağı</button>
-                <button type="button" class="sekme-btn" onclick="sekmeDegistirDamizlik('v21Health', this)">Sağlık</button>
-                <button type="button" class="sekme-btn" onclick="sekmeDegistirDamizlik('v21Finance', this)">Finans</button>
-            </div>
-
+            <div role="status" id="herdFeedback" hidden></div><div class="sekme-menu" aria-label="Damızlık işlemleri"><button type="button" id="go-inekKayitSekmesi" class="sekme-btn aktif" onclick="sekmeDegistirDamizlik('inekKayitSekmesi',this)" aria-controls="inekKayitSekmesi"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="M3 10 12 3l9 7v11H3z M8 21v-9h8v9m-8-9 8 9m0-9-8 9"/></svg>Sürü</button><button type="button" id="go-v21Milk" class="sekme-btn" onclick="sekmeDegistirDamizlik('v21Milk',this)" aria-controls="v21Milk"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="M12 2C9 7 5 11 5 15a7 7 0 0 0 14 0c0-4-4-8-7-13ZM8 15q0 3 3 3"/></svg>Sağım</button><button type="button" id="go-damizlikRasyonSekmesi" class="sekme-btn" onclick="sekmeDegistirDamizlik('damizlikRasyonSekmesi',this)" aria-controls="damizlikRasyonSekmesi"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="M4 20 15 9m-5 5Q3 13 4 7q7 0 6 7Zm4-4Q13 3 20 3q1 7-6 7ZM8 16q7-4 10 2-7 4-10-2Z"/></svg>Yem</button><button type="button" id="go-sutSatisSekmesi" class="sekme-btn" onclick="sekmeDegistirDamizlik('sutSatisSekmesi',this)" aria-controls="sutSatisSekmesi"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="M3 6h17v14H3zM3 6l13-3v3m5 6h-6v4h6z"/></svg>Süt satışı</button><button type="button" id="go-tohumlamaSekmesi" class="sekme-btn" onclick="sekmeDegistirDamizlik('tohumlamaSekmesi',this)" aria-controls="tohumlamaSekmesi"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="M12 21C8 18 2 14 2 8a5 5 0 0 1 10-1A5 5 0 0 1 22 8c0 6-6 10-10 13Z"/></svg>Üreme</button><button type="button" id="go-v21Calf" class="sekme-btn" onclick="sekmeDegistirDamizlik('v21Calf',this)" aria-controls="v21Calf"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="M6 9 2 7q-1 6 4 5m12-3 4-2q1 6-4 5M6 11Q6 6 12 6t6 5v5q0 5-6 5t-6-5zM9 15h6m-5 3h.1m3.9 0h.1"/></svg>Buzağı</button><button type="button" id="go-v21Health" class="sekme-btn" onclick="sekmeDegistirDamizlik('v21Health',this)" aria-controls="v21Health"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="M9 3h6v6h6v6h-6v6H9v-6H3V9h6Z"/></svg>Sağlık</button><button type="button" id="go-v21Finance" class="sekme-btn" onclick="sekmeDegistirDamizlik('v21Finance',this)" aria-controls="v21Finance"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="M3 20h18M6 16v-5m6 5V4m6 12V8"/></svg>Finans</button></div>
             <div id="inekKayitSekmesi" class="sekme-icerik aktif-sekme">
-                <div class="panel-card">
-                    <h3>Sürü Listesi ve Günlük Süt Verimi</h3>
+                <div id="v21Dashboard"></div>
+                <div class="herd-title"><h3>Hayvanlar</h3><button type="button" onclick="herdNew()">+ Hayvan ekle</button></div>
+                <div class="herd-tools"><input id="v21Find" type="search" placeholder="Küpe veya ırk ara" aria-label="Sürüde ara" oninput="v21Profiles()"><select id="v21Filter" aria-label="Grup" onchange="v21Profiles()"><option value="">Aktif sürü</option><option>Sağmal</option><option>Kuru</option><option>Düve</option><option>Buzağı</option><option value="am">Sabah eksik</option><option value="pm">Akşam eksik</option><option value="missing">Sağım eksik</option><option value="out">Sürü dışı</option><option value="all">Tümü</option></select></div>
+                <div id="herdForm" class="panel-card" hidden>
+                    <h3 id="herdHeading">Hayvan ekle</h3>
                     <div class="dortlu-grup">
                         <div class="form-group"><label>Küpe No / İsim</label><input type="text" id="inekKupe"></div>
                         <div class="form-group"><label>Laktasyon Sayısı</label><input type="number" id="inekLaktasyon"></div>
@@ -297,13 +317,13 @@
                             </select>
                         </div>
                     </div>
-                    <div class="v21-grid"><div class="form-group"><label for="v21Breed">Irk</label><input id="v21Breed" type="text" ></div><div class="form-group"><label for="v21Born">Doğum tarihi</label><input id="v21Born" type="date" ></div><div class="form-group"><label for="v21Price">Alış fiyatı (TL)</label><input id="v21Price" type="number" min="0" step="any"></div><div class="form-group"><label for="v21Mother">Anne küpe</label><input id="v21Mother" type="text" ></div><div class="form-group"><label for="v21Father">Baba / sperma kodu</label><input id="v21Father" type="text" ></div><div class="form-group"><label for="v21Sex">Cinsiyet</label><select id="v21Sex"><option>Dişi</option><option>Erkek</option></select></div><div class="form-group"><label for="v21Note">Not</label><input id="v21Note" type="text" ></div></div><button type="button" onclick="inekEkle()" class="btn-primary" style="margin-top:8px;">İnek Ekle / Güncelle</button>
+                    <div class="v21-grid"><div class="form-group"><label for="v21Breed">Irk</label><input id="v21Breed" type="text" ></div><div class="form-group"><label for="v21Born">Doğum tarihi</label><input id="v21Born" type="date" ></div><div class="form-group"><label for="v21Price">Alış fiyatı (TL)</label><input id="v21Price" type="number" min="0" step="any"></div><div class="form-group"><label for="v21Mother">Anne küpe</label><input id="v21Mother" type="text" ></div><div class="form-group"><label for="v21Father">Baba / sperma kodu</label><input id="v21Father" type="text" ></div><div class="form-group"><label for="v21Sex">Cinsiyet</label><select id="v21Sex"><option>Dişi</option><option>Erkek</option></select></div><div class="form-group"><label for="v21Note">Not</label><input id="v21Note" type="text" ></div></div><button type="button" onclick="inekEkle()" class="btn-primary" style="margin-top:8px;">Kaydet</button><button type="button" class="herd-light" onclick="herdClose()">Vazgeç</button>
                 </div>
                 <div id="sutOzetAlan" class="result-box" style="margin-top:14px; display:none;"></div>
                 <div id="inekListesiAlan" style="margin-top: 14px; overflow-x: auto;"></div>
             </div>
 
-            <div id="damizlikRasyonSekmesi" class="sekme-icerik"><div class="panel-card v21-panel"><h3>Grup rasyonu ve ortak yem deposu</h3><p class="v21-note">Günlük grup toplamı kg olarak girilir. Rasyonu kaydetmek stok düşmez; gerçekleşen günü kaydetmek stoktan düşer. Besi ile aynı karma işletmede depo ortaktır.</p><div class="v21-grid"><div class="form-group"><label for="v21Group">Grup</label><select id="v21Group"><option>Sağmal</option><option>Kuru</option><option>Düve</option><option>Buzağı</option></select></div><div class="form-group"><label for="v21FeedDate">Tüketim tarihi</label><input id="v21FeedDate" type="date" ></div></div><div id="v21FeedRows"></div><button type="button" class="btn-primary" onclick="v21SaveRation()">Rasyonu kaydet</button> <button type="button" class="btn-primary" onclick="v21Consume()">Tüketimi kaydet ve stoktan düş</button><div id="v21FeedHistory"></div></div><div class="panel-card v21-panel"><h3>Ortak stok (torba / kg)</h3><div class="v21-grid"><div class="form-group"><label for="v21StockFeed">Yem</label><select id="v21StockFeed"></select></div><div class="form-group"><label for="v21Bag">Çuval kg</label><input id="v21Bag" type="number" min="0" step="any"></div><div class="form-group"><label for="v21Unit">Birim</label><select id="v21Unit"><option>Torba</option><option>kg</option></select></div><div class="form-group"><label for="v21StockQty">Mevcut toplam stok</label><input id="v21StockQty" type="number" min="0" step="any"></div><div class="form-group"><label for="v21StockPrice">Kg fiyatı (TL)</label><input id="v21StockPrice" type="number" min="0" step="any"></div></div><button type="button" class="btn-primary" onclick="v21StockSave()">Stok ve fiyatı kaydet</button><div id="v21StockSummary"></div><p class="v21-note">Miktar mevcut toplamı değiştirir; alış kaydı değildir. Yeni yem türünü besi yem yönetiminde veya aşağıdan ekleyebilirsin.</p><div class="v21-grid"><div class="form-group"><label for="v21NewFeed">Yeni yem adı</label><input id="v21NewFeed" type="text" ></div><div class="form-group"><label for="v21NewType">Tür</label><select id="v21NewType"><option>kaba</option><option>kesif</option><option>katki</option></select></div></div><button type="button" class="btn-primary" onclick="v21NewFeedAdd()">Yeni yem ekle</button></div><details><summary>Eski sağmal rasyon hesaplayıcısı (kayıtlar korunur)</summary>
+            <div id="damizlikRasyonSekmesi" class="sekme-icerik"><details class="supply" id="supply-dam"><summary><span>Yem alım planı</span><b id="cover-dam">Stok takibi</b></summary><div class="buy-body"><div class="period" role="group" aria-label="Plan süresi"><button type="button" onclick="stockHorizon(7)" data-days="7">7 gün</button><button type="button" onclick="stockHorizon(14)" data-days="14">14 gün</button><button type="button" onclick="stockHorizon(30)" data-days="30">30 gün</button></div><div id="order-dam"></div><small>Aktif grupların kayıtlı planlarına göre. Torbalar yukarı yuvarlanır. Plan stoktan düşmez.</small></div></details><div class="panel-card v21-panel"><h3>Günlük yem planı</h3><p class="v21-note">Grubun toplam yemini kg olarak gir. Yalnızca tüketimi kaydettiğinde stok azalır.</p><div class="v21-grid"><div class="form-group"><label for="v21Group">Grup</label><select id="v21Group"><option>Sağmal</option><option>Kuru</option><option>Düve</option><option>Buzağı</option></select></div><div class="form-group"><label for="v21FeedDate">Tüketim tarihi</label><input id="v21FeedDate" type="date" ></div></div><div id="feedDaily" class="daily-info"></div><div id="v21FeedRows"></div><button type="button" class="btn-primary" onclick="v21SaveRation()">Planı kaydet</button> <button type="button" class="btn-primary" onclick="v21Consume()">Tüketimi kaydet ve stoktan düş</button><button type="button" class="revert" hidden id="revert-dairy" onclick="undoFarm('dairy')"></button><details class="daily-details"><summary>Tüketim geçmişi</summary><div id="v21FeedHistory"></div></details></div><div class="panel-card v21-panel"><h3>Ortak stok (torba / kg)</h3><div class="v21-grid"><div class="form-group"><label for="v21StockFeed">Yem</label><select id="v21StockFeed"></select></div><div class="form-group"><label for="v21Bag">Çuval kg</label><input id="v21Bag" type="number" min="0" step="any"></div><div class="form-group"><label for="v21Unit">Birim</label><select id="v21Unit"><option>Torba</option><option>kg</option></select></div><div class="form-group"><label for="v21StockQty">Mevcut toplam stok</label><input id="v21StockQty" type="number" min="0" step="any"></div><div class="form-group"><label for="v21StockPrice">Kg fiyatı (TL)</label><input id="v21StockPrice" type="number" min="0" step="any"></div></div><button type="button" class="btn-primary" onclick="v21StockSave()">Stok ve fiyatı kaydet</button><div id="v21StockSummary"></div><p class="v21-note">Miktar mevcut toplamı değiştirir; alış kaydı değildir. Yeni yem türünü besi yem yönetiminde veya aşağıdan ekleyebilirsin.</p><div class="v21-grid"><div class="form-group"><label for="v21NewFeed">Yeni yem adı</label><input id="v21NewFeed" type="text" ></div><div class="form-group"><label for="v21NewType">Tür</label><select id="v21NewType"><option>kaba</option><option>kesif</option><option>katki</option></select></div></div><button type="button" class="btn-primary" onclick="v21NewFeedAdd()">Yeni yem ekle</button></div><details><summary>Eski sağmal rasyon hesaplayıcısı (kayıtlar korunur)</summary>
                 <details class="fiyat-akordeon" open>
                     <summary>Damızlık Yem Fiyatları</summary>
                     <div class="fiyat-grid">
@@ -343,7 +363,7 @@
                         <div class="form-group"><label>Perakende Satılan (Lt)</label><input type="number" id="sutPerakendeLt"></div>
                         <div class="form-group"><label>Perakende Lt Fiyatı (TL)</label><input type="number" id="sutPerakendeFiyat"></div>
                     </div>
-                    <button type="button" onclick="sutSatisKaydet()" class="btn-blue" style="margin-top: 8px;">Satışı Kaydet</button>
+                    <div id="saleLive" class="sale-live" aria-live="polite"></div><button type="button" onclick="sutSatisKaydet()" class="btn-blue" style="margin-top: 8px;">Satışı Kaydet</button>
                 </div>
                 <div id="sutSatisOzetAlani" class="result-box" style="margin-top:14px; display:none;"></div>
                 <div id="sutSatisListesi" style="margin-top: 14px; overflow-x: auto;"></div>
@@ -361,20 +381,21 @@
                 </div>
                 <div id="tohumlamaListesiAlan" style="margin-top: 14px; overflow-x: auto;"></div>
             </div>
-<div id="v21Milk" class="sekme-icerik"><div class="panel-card v21-panel"><h3>Bireysel günlük sağım</h3><div class="v21-grid"><div class="form-group"><label for="v21MilkCow">Sağmal</label><select id="v21MilkCow"></select></div><div class="form-group"><label for="v21MilkDate">Tarih</label><input id="v21MilkDate" type="date" ></div><div class="form-group"><label for="v21AM">Sabah (L)</label><input id="v21AM" type="number" min="0" step="any"></div><div class="form-group"><label for="v21PM">Akşam (L)</label><input id="v21PM" type="number" min="0" step="any"></div><div class="form-group"><label for="v21Discard">Satışa uygun olmayan süt (L)</label><input id="v21Discard" type="number" min="0" step="any"></div></div><button type="button" class="btn-primary" onclick="v21MilkSave()">Sağımı kaydet / güncelle</button><p id="v21MilkMonthly" class="result-box"></p><div id="v21MilkHistory"></div></div></div><div id="v21Calf" class="sekme-icerik"><div class="panel-card v21-panel"><h3>Buzağı kaydı</h3><div class="v21-grid"><div class="form-group"><label for="v21CalfTag">Buzağı küpe</label><input id="v21CalfTag" type="text" ></div><div class="form-group"><label for="v21CalfMother">Anne</label><select id="v21CalfMother"></select></div><div class="form-group"><label for="v21CalfFather">Baba / sperma</label><input id="v21CalfFather" type="text" ></div><div class="form-group"><label for="v21CalfDate">Doğum tarihi</label><input id="v21CalfDate" type="date" ></div><div class="form-group"><label for="v21CalfSex">Cinsiyet</label><select id="v21CalfSex"><option>Dişi</option><option>Erkek</option></select></div><div class="form-group"><label for="v21CalfWeight">Doğum kg</label><input id="v21CalfWeight" type="number" min="0" step="any"></div><div class="form-group"><label for="v21Colostrum">Ağız sütü (L)</label><input id="v21Colostrum" type="number" min="0" step="any"></div><div class="form-group"><label for="v21Wean">Sütten kesme tarihi</label><input id="v21Wean" type="date" ></div></div><button type="button" class="btn-primary" onclick="v21CalfSave()">Buzağı kaydet</button><div id="v21CalfList"></div></div><div class="panel-card v21-panel"><h3>Besiye erkek buzağı aktarımı</h3><div class="v21-grid"><div class="form-group"><label for="v21TransferCow">Erkek buzağı</label><select id="v21TransferCow"></select></div><div class="form-group"><label for="v21TransferPatok">Hedef patok</label><select id="v21TransferPatok"></select></div><div class="form-group"><label for="v21TransferKg">Güncel ağırlık (kg)</label><input id="v21TransferKg" type="number" min="0" step="any"></div><div class="form-group"><label for="v21TransferPrice">İç transfer değeri (TL)</label><input id="v21TransferPrice" type="number" min="0" step="any"></div></div><button type="button" class="btn-primary" onclick="v21Transfer()">Besiye aktar</button><p class="v21-note">Yalnızca aynı karma işletme içinde; mevcut patok ağırlığı ve alış maliyeti baş sayısına göre güncellenir.</p></div></div><div id="v21Health" class="sekme-icerik"><div class="panel-card v21-panel"><h3>Bireysel sağlık ve büyüme kaydı</h3><div class="v21-grid"><div class="form-group"><label for="v21HealthCow">Hayvan</label><select id="v21HealthCow"></select></div><div class="form-group"><label for="v21HealthDate">Tarih</label><input id="v21HealthDate" type="date" ></div><div class="form-group"><label for="v21HealthType">İşlem</label><select id="v21HealthType"><option>Hastalık</option><option>Mastitis</option><option>Aşı</option><option>Tedavi</option><option>Veteriner</option><option>Tartım</option><option>Sütten kesme</option></select></div><div class="form-group"><label for="v21HealthNote">Açıklama / ilaç</label><input id="v21HealthNote" type="text" ></div><div class="form-group"><label for="v21HealthKg">Tartım kg (varsa)</label><input id="v21HealthKg" type="number" min="0" step="any"></div><div class="form-group"><label for="v21Withdrawal">Süt arınma bitişi (veterinerin belirttiği)</label><input id="v21Withdrawal" type="date" ></div><div class="form-group"><label for="v21HealthCost">Gider (TL)</label><input id="v21HealthCost" type="number" min="0" step="any"></div></div><button type="button" class="btn-primary" onclick="v21HealthSave()">Sağlık kaydı ekle</button><div id="v21HealthHistory"></div></div></div><div id="v21Finance" class="sekme-icerik"><div class="panel-card v21-panel"><h3>Damızlık gider ve ek gelir</h3><div class="v21-grid"><div class="form-group"><label for="v21FinDate">Tarih</label><input id="v21FinDate" type="date" ></div><div class="form-group"><label for="v21FinType">Kategori</label><select id="v21FinType"><option>Veteriner</option><option>İlaç</option><option>Elektrik</option><option>İşçilik</option><option>Nakliye</option><option>Diğer gider</option><option>Yem alımı (nakit)</option><option>Buzağı satışı</option><option>Diğer gelir</option></select></div><div class="form-group"><label for="v21FinAmount">Tutar (TL)</label><input id="v21FinAmount" type="number" min="0" step="any"></div><div class="form-group"><label for="v21FinNote">Açıklama</label><input id="v21FinNote" type="text" ></div></div><button type="button" class="btn-primary" onclick="v21FinSave()">Kayıt ekle</button></div><div class="panel-card v21-panel"><h3>Dönem raporu</h3><div class="v21-grid"><div class="form-group"><label for="v21From">Başlangıç</label><input id="v21From" type="date" ></div><div class="form-group"><label for="v21To">Bitiş</label><input id="v21To" type="date" ></div></div><button type="button" class="btn-primary" onclick="v21FinanceRender()">Raporu getir</button> <button type="button" class="btn-primary" onclick="v21FinanceCSV()">CSV indir</button><div id="v21FinanceReport"></div><h4>Karma işletme karşılaştırması</h4><p id="v21Combined" class="v21-note"></p><p class="v21-note">Kayıtlı gelir ve gerçekleşen yem tüketimi ile diğer giderler karşılaştırılır. Yem alımı ayrıca nakit çıkışı olarak gösterilir; tekrar maliyete eklenmez. Amortisman ve eksik giderler otomatik hesaplanmaz.</p></div></div>
+<div id="v21Milk" class="sekme-icerik"><div class="panel-card v21-panel"><h3>Günlük sağım</h3><div class="v21-grid"><div class="form-group"><label for="v21MilkCow">Sağmal</label><select id="v21MilkCow"></select></div><div class="form-group"><label for="v21MilkDate">Tarih</label><input id="v21MilkDate" type="date" ></div><div class="form-group"><label for="v21AM">Sabah (L)</label><input id="v21AM" type="number" min="0" step="any"><label class="omit"><input type="checkbox" id="skipAM" onchange="skipMilking('AM')"> Yapılmadı</label></div><div class="form-group"><label for="v21PM">Akşam (L)</label><input id="v21PM" type="number" min="0" step="any"><label class="omit"><input type="checkbox" id="skipPM" onchange="skipMilking('PM')"> Yapılmadı</label></div><div class="form-group"><label for="v21Discard">Satışa uygun olmayan süt (L)</label><input id="v21Discard" type="number" min="0" step="any"></div></div><div id="shiftNote" aria-live="polite"></div><div id="milkDaily" class="daily-info"></div><button type="button" class="btn-primary" onclick="v21MilkSave()">Sağımı kaydet / güncelle</button><p id="v21MilkMonthly" class="result-box"></p><div id="milkChart"></div><h3>Sağım geçmişi</h3><div id="v21MilkHistory"></div></div></div><div id="v21Calf" class="sekme-icerik"><div class="panel-card v21-panel"><h3>Buzağı kaydı</h3><div class="v21-grid"><div class="form-group"><label for="v21CalfTag">Buzağı küpe</label><input id="v21CalfTag" type="text" ></div><div class="form-group"><label for="v21CalfMother">Anne</label><select id="v21CalfMother"></select></div><div class="form-group"><label for="v21CalfFather">Baba / sperma</label><input id="v21CalfFather" type="text" ></div><div class="form-group"><label for="v21CalfDate">Doğum tarihi</label><input id="v21CalfDate" type="date" ></div><div class="form-group"><label for="v21CalfSex">Cinsiyet</label><select id="v21CalfSex"><option>Dişi</option><option>Erkek</option></select></div><div class="form-group"><label for="v21CalfWeight">Doğum kg</label><input id="v21CalfWeight" type="number" min="0" step="any"></div><div class="form-group"><label for="v21Colostrum">Ağız sütü (L)</label><input id="v21Colostrum" type="number" min="0" step="any"></div><div class="form-group"><label for="v21Wean">Sütten kesme tarihi</label><input id="v21Wean" type="date" ></div></div><button type="button" class="btn-primary" onclick="v21CalfSave()">Buzağı kaydet</button><div id="v21CalfList"></div></div><div class="panel-card v21-panel"><h3>Besiye erkek buzağı aktarımı</h3><div class="v21-grid"><div class="form-group"><label for="v21TransferCow">Erkek buzağı</label><select id="v21TransferCow"></select></div><div class="form-group"><label for="v21TransferPatok">Hedef patok</label><select id="v21TransferPatok"></select></div><div class="form-group"><label for="v21TransferKg">Güncel ağırlık (kg)</label><input id="v21TransferKg" type="number" min="0" step="any"></div><div class="form-group"><label for="v21TransferPrice">İç transfer değeri (TL)</label><input id="v21TransferPrice" type="number" min="0" step="any"></div></div><button type="button" class="btn-primary" onclick="v21Transfer()">Besiye aktar</button><p class="v21-note">Yalnızca aynı karma işletme içinde; mevcut patok ağırlığı ve alış maliyeti baş sayısına göre güncellenir.</p></div></div><div id="v21Health" class="sekme-icerik"><div class="panel-card v21-panel"><h3>Bireysel sağlık ve büyüme kaydı</h3><div class="v21-grid"><div class="form-group"><label for="v21HealthCow">Hayvan</label><select id="v21HealthCow"></select></div><div class="form-group"><label for="v21HealthDate">Tarih</label><input id="v21HealthDate" type="date" ></div><div class="form-group"><label for="v21HealthType">İşlem</label><select id="v21HealthType"><option>Hastalık</option><option>Mastitis</option><option>Aşı</option><option>Tedavi</option><option>Veteriner</option><option>Tartım</option><option>Sütten kesme</option></select></div><div class="form-group"><label for="v21HealthNote">Açıklama / ilaç</label><input id="v21HealthNote" type="text" ></div><div class="form-group"><label for="v21HealthKg">Tartım kg (varsa)</label><input id="v21HealthKg" type="number" min="0" step="any"></div><div class="form-group"><label for="v21Withdrawal">Süt arınma bitişi (veterinerin belirttiği)</label><input id="v21Withdrawal" type="date" ></div><div class="form-group"><label for="v21HealthCost">Gider (TL)</label><input id="v21HealthCost" type="number" min="0" step="any"></div></div><button type="button" class="btn-primary" onclick="v21HealthSave()">Sağlık kaydı ekle</button><div id="v21HealthHistory"></div></div></div><div id="v21Finance" class="sekme-icerik"><div class="panel-card v21-panel"><h3>Damızlık gider ve ek gelir</h3><div class="v21-grid"><div class="form-group"><label for="v21FinDate">Tarih</label><input id="v21FinDate" type="date" ></div><div class="form-group"><label for="v21FinType">Kategori</label><select id="v21FinType"><option>Veteriner</option><option>İlaç</option><option>Elektrik</option><option>İşçilik</option><option>Nakliye</option><option>Diğer gider</option><option>Yem alımı (nakit)</option><option>Buzağı satışı</option><option>Diğer gelir</option></select></div><div class="form-group"><label for="v21FinAmount">Tutar (TL)</label><input id="v21FinAmount" type="number" min="0" step="any"></div><div class="form-group"><label for="v21FinNote">Açıklama</label><input id="v21FinNote" type="text" ></div></div><button type="button" class="btn-primary" onclick="v21FinSave()">Kayıt ekle</button></div><div class="panel-card v21-panel"><h3>Dönem raporu</h3><div class="v21-grid"><div class="form-group"><label for="v21From">Başlangıç</label><input id="v21From" type="date" ></div><div class="form-group"><label for="v21To">Bitiş</label><input id="v21To" type="date" ></div></div><button type="button" class="btn-primary" onclick="v21FinanceRender()">Raporu getir</button> <button type="button" class="btn-primary" onclick="v21FinanceCSV()">Excel indir</button><button type="button" class="revert" hidden id="revert-finance" onclick="undoFarm('finance')"></button><div id="v21FinanceReport"></div><h4>Karma işletme karşılaştırması</h4><p id="v21Combined" class="v21-note"></p><p class="v21-note">Kayıtlı gelir ve gerçekleşen yem tüketimi ile diğer giderler karşılaştırılır. Yem alımı ayrıca nakit çıkışı olarak gösterilir; tekrar maliyete eklenmez. Amortisman ve eksik giderler otomatik hesaplanmaz.</p></div></div>
         </div>
 
         <!-- ═══ KESİM & GEÇMİŞ MODÜLÜ ═══ -->
         <div id="kesimModulu" class="modul-icerik">
+            <div class="panel-card" id="patokHareketRaporu"></div>
             <div class="panel-card">
-                <h3><span>Kesim Geçmişi & Kâr Raporu</span><button type="button" class="btn-csv" onclick="kesimleriCsvIndir()">Excel / CSV İndir</button></h3>
+                <h3><span>Kesim Geçmişi & Kâr Raporu</span><button type="button" class="btn-csv" onclick="kesimleriCsvIndir()">Excel indir</button></h3>
                 <button type="button" onclick="yeniBagimsizKesimEkle()" class="btn-primary">+ Geçmiş Kesim Kaydı Ekle</button>
             </div>
             <div id="kesimOzetAlani" class="result-box" style="margin-bottom:14px; display:none;"></div>
             <div id="kesimListesiAlani" style="overflow-x: auto;"></div>
 
             <div class="panel-card" style="margin-top: 20px;">
-                <h3 style="color: #dc2626;"><span>Zayiat / Ölüm Kayıtları</span><button type="button" class="btn-csv" onclick="zayiatlariCsvIndir()">Excel / CSV İndir</button></h3>
+                <h3 style="color: #dc2626;"><span>Zayiat / Ölüm Kayıtları</span><button type="button" class="btn-csv" onclick="zayiatlariCsvIndir()">Excel indir</button></h3>
                 <div id="zayiatOzetAlani" style="margin-bottom:12px; display:none;"></div>
                 <div id="zayiatListesiAlani" style="overflow-x: auto;"></div>
             </div>
@@ -393,10 +414,10 @@
 <div id="uyariModal" class="modal-overlay" onclick="if(event.target===this) uyariModalKapat()">
     <div class="modal-box">
         <div class="modal-header">
-            <h3>🔔 Yapılacaklar & Uyarılar</h3>
+            <h3><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 9a6 6 0 0 0-12 0c0 6-3 6-3 8h18c0-2-3-2-3-8M10 20a2.5 2.5 0 0 0 4 0"/></svg> Bugünün işleri</h3>
             <button type="button" class="modal-close" onclick="uyariModalKapat()">×</button>
         </div>
-        <div id="uyariModalListe" class="gorev-liste" style="padding:0;"></div>
+        <div id="todayBoard"></div><h4 class="work-title">Uyarılar ve tarihler</h4><div id="uyariModalListe" class="gorev-liste" style="padding:0;"></div>
         <div style="margin-top:14px;">
             <button type="button" onclick="uyariModalKapat()" class="btn-pill" style="width:100%; padding:10px;">Kapat</button>
         </div>
@@ -405,23 +426,27 @@
 
 <!-- İŞLETMELERİM (WORKSPACE SWITCHER) MODALI -->
 <div id="isletmeModal" class="modal-overlay" onclick="if(event.target===this) isletmeModalKapat()">
-    <div class="modal-box">
+    <div class="modal-box" role="dialog" aria-modal="true" aria-labelledby="farmTitle">
         <div class="modal-header">
-            <h3>İşletmelerim</h3>
-            <button type="button" class="modal-close" onclick="isletmeModalKapat()">×</button>
+            <h3 id="farmTitle">Çiftlik değiştir</h3>
+            <button type="button" class="modal-close" aria-label="Kapat" onclick="isletmeModalKapat()">×</button>
         </div>
 
         <div id="isletmeModalListe" class="ws-list"></div>
 
-        <div class="ws-form-box">
-            <div id="isletmeFormBaslik" class="ws-form-title">Yeni İşletme Ekle</div>
+        <div class="farm-tools">
+            <button type="button" class="btn-primary" id="farmAdd" onclick="isletmeFormSifirla();isletmeFormGoster()">+ Çiftlik ekle</button>
+            <button type="button" class="btn-soft-green" id="farmManage" aria-pressed="false" onclick="isletmeYonet(this.getAttribute('aria-pressed')!=='true')">Yönet</button>
+        </div>
+        <div class="ws-form-box" id="farmForm" hidden>
+            <div id="isletmeFormBaslik" class="ws-form-title">Yeni çiftlik</div>
             <input type="hidden" id="isletmeForm_duzenleId">
             <div class="form-group">
-                <label>İşletme Adı</label>
+                <label for="isletmeForm_ad">Çiftlik adı</label>
                 <input type="text" id="isletmeForm_ad" placeholder="Örn: Osmancık Besi Çiftliği" maxlength="80">
             </div>
             <div class="form-group">
-                <label>İşletme Türü <span style="font-size:10.5px; color:var(--text-muted); font-weight:400;">(Menüyü sadeleştirir)</span></label>
+                <label for="isletmeForm_tur">Çiftlik türü <span style="font-size:10.5px; color:var(--text-muted); font-weight:400;">(Menüyü sadeleştirir)</span></label>
                 <select id="isletmeForm_tur">
                     <option value="karma">Karma (Besi + Damızlık)</option>
                     <option value="besi">Sadece Besi</option>
@@ -429,8 +454,8 @@
                 </select>
             </div>
             <div style="display:flex; gap:8px; margin-top:10px;">
-                <button type="button" id="isletmeForm_kaydetBtn" onclick="isletmeFormKaydet()" class="btn-primary" style="flex:1; padding:10px;">+ İşletme Ekle</button>
-                <button type="button" id="isletmeForm_vazgecBtn" onclick="isletmeFormSifirla()" class="btn-pill" style="display:none; padding:10px 14px;">Vazgeç</button>
+                <button type="button" id="isletmeForm_kaydetBtn" onclick="isletmeFormKaydet()" class="btn-primary" style="flex:1; padding:10px;">Çiftlik ekle</button>
+                <button type="button" id="isletmeForm_vazgecBtn" onclick="isletmeFormSifirla()" class="btn-soft-green" style="display:none; width:auto; padding:10px 14px;">Vazgeç</button>
             </div>
         </div>
     </div>
@@ -534,7 +559,7 @@
         </div>
         <div class="ikili-grup">
             <div class="form-group"><label>Ort. Canlı Kilo (kg)</label><input type="number" id="kesimModal_canli"></div>
-            <div class="form-group"><label>Ort. Karkas (kg)</label><input type="number" id="kesimModal_karkas"></div>
+            <div class="form-group"><label>Net karkas (kg/baş, fire sonrası)</label><input type="number" step="any" id="kesimModal_karkas"></div>
         </div>
 
         <div class="form-group">
@@ -561,6 +586,7 @@
         <div class="form-group">
             <label>İşlem Türü</label>
             <select id="hareketModal_tip" onchange="hareketTipDegisti()">
+                <option value="giris">Hayvan girişi / alış</option>
                 <option value="transfer">Başka Patoğa Transfer Et</option>
                 <option value="zayiat">Zayiat / Ölüm Kaydı Düş</option>
             </select>
@@ -571,6 +597,10 @@
             <div class="form-group"><label>Tarih</label><input type="date" id="hareketModal_tarih"></div>
         </div>
 
+        <div id="hareketModal_girisAlani" class="ikili-grup">
+            <div class="form-group"><label for="hareketModal_kg">Ortalama giriş ağırlığı (kg/baş)</label><input id="hareketModal_kg" type="number" min="0.1" step="any"></div>
+            <div class="form-group"><label for="hareketModal_alis">Alış fiyatı (TL/baş)</label><input id="hareketModal_alis" type="number" min="0" step="any"></div>
+        </div>
         <div id="hareketModal_transferAlani">
             <div class="form-group">
                 <label>Hedef Patok</label>
@@ -599,9 +629,9 @@
 <!-- PDF / YAZDIRMA ALANI -->
 <div id="yazdirAlani"></div>
 
-<script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-app-compat.js"></script>
-<script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-auth-compat.js"></script>
-<script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-database-compat.js"></script>
+<script src="firebase-app-compat.js?v=128"></script>
+<script src="firebase-auth-compat.js?v=128"></script>
+<script src="firebase-database-compat.js?v=128"></script>
 
 <script>
   const firebaseConfig = {
@@ -618,19 +648,12 @@
   const database = firebase.database();
 </script>
 
-<script src="offline-store.js"> </script>
-<script src="besi-core.js"></script>
-<script src="script.js?v=21"></script>
-
-<script>
-  if ('serviceWorker' in navigator) {
-    window.addEventListener('load', () => {
-      navigator.serviceWorker.register('sw.js')
-        .then(reg => console.log('Service Worker kayıt başarılı:', reg.scope))
-        .catch(err => console.warn('Service Worker kayıt hatası:', err));
-    });
-  }
-</script>
-
+<script src="offline-store.js?v=128"> </script>
+<script src="besi-core.js?v=128"></script>
+<script src="excel.js?v=128"></script>
+<script src="script.js?v=128"></script>
+<script src="login.js?v=128"></script>
+<script src="mobile.js?v=128"></script>
+<script src="site.js?v=128"></script>
 </body>
 </html>

@@ -1,11 +1,23 @@
-const CACHE_NAME = 'yildiz-ciftlik-v21';
-const CORE = ['index.html','offline-store.js','besi-core.js','script.js?v=21','style.css?v=21','manifest.json','logo.png','logo-512.png'];
-const SDK = ['app','auth','database'].map(x=>'https://www.gstatic.com/firebasejs/10.8.0/firebase-'+x+'-compat.js');
-self.addEventListener('install', e=>e.waitUntil((async()=>{const c=await caches.open(CACHE_NAME); await c.addAll(CORE); await Promise.all(SDK.map(u=>c.add(u))); await self.skipWaiting();})()));
-self.addEventListener('activate',e=>e.waitUntil((async()=>{for(const k of await caches.keys()) if(k.startsWith('yildiz-ciftlik-')&&k!==CACHE_NAME) await caches.delete(k); await self.clients.claim();})()));
-self.addEventListener('fetch',e=>{
- const r=e.request,u=new URL(r.url); if(r.method!=='GET') return;
- const sdk=SDK.includes(r.url); if(!sdk && u.origin!==self.location.origin) return;
- if(!sdk && r.mode!=='navigate' && !CORE.some(x=>new URL(x,self.registration.scope).href===r.url)) return;
- e.respondWith((async()=>{const c=await caches.open(CACHE_NAME); try {if(sdk){const hit=await c.match(r);if(hit)return hit;} const res=await fetch(r); if(res.ok) await c.put(r,res.clone()); return res;} catch(err){const cached=await c.match(r); if(cached) return cached; if(r.mode==='navigate') return c.match('index.html'); throw err;}})());
+const CACHE='yildiz-ciftlik-web-128';
+const assets=["index.html", "logo-512.png", "logo.png", "manifest.json?v=128", "style.css?v=128", "mobile.css?v=128", "login.css?v=128", "firebase-app-compat.js?v=128", "firebase-auth-compat.js?v=128", "firebase-database-compat.js?v=128", "offline-store.js?v=128", "besi-core.js?v=128", "excel.js?v=128", "script.js?v=128", "login.js?v=128", "mobile.js?v=128", "site.js?v=128"];
+const scope=self.registration.scope;
+const known=new Set(assets.map(a=>new URL(a,scope).href));
+self.addEventListener('install',event=>event.waitUntil((async()=>{
+  const cache=await caches.open(CACHE);
+  await cache.addAll(assets.map(a=>new Request(new URL(a,scope),{cache:'reload'})));
+  await self.skipWaiting();
+})()));
+self.addEventListener('activate',event=>event.waitUntil((async()=>{
+  for(const k of await caches.keys())if(k.startsWith('yildiz-ciftlik-')&&k!==CACHE)await caches.delete(k);
+  await self.clients.claim();
+})()));
+self.addEventListener('fetch',event=>{
+  const request=event.request;
+  if(request.method!=='GET'||!request.url.startsWith(scope))return;
+  const url=new URL(request.url);url.search='';url.hash='';
+  if(request.mode==='navigate'&&(url.href===scope||url.href===new URL('index.html',scope).href)){
+    event.respondWith(fetch(request).catch(async()=> (await caches.open(CACHE)).match('index.html')));
+  }else if(known.has(request.url)){
+    event.respondWith(caches.open(CACHE).then(async cache=>(await cache.match(request))||fetch(request)));
+  }
 });

@@ -5,7 +5,7 @@ const elems=new Map(), store=new Map();
 const el=(id,value='')=>{const o={value:String(value),style:{},textContent:'',innerHTML:'',checked:true};elems.set(id,o);return o;};
 const yemListesi=[{id:'yem',ad:'Fabrika yemi',tip:'kesif',fiyat:16},{id:'arpa',ad:'Arpa ezme',tip:'kesif',fiyat:15},{id:'misir',ad:'Mısır flake',tip:'kesif',fiyat:18},{id:'saman',ad:'Saman',tip:'kaba',fiyat:3},{id:'custom1',ad:'Buğday / Arpa Samanı',tip:'kaba',fiyat:3},{id:'custom2',ad:'Yonca',tip:'kaba',fiyat:5}];
 const ctx=vm.createContext({yemListesi,patokSayisi:2,APP_PREFIX:'t_',sonHesaplananPatoklar:{},document:{getElementById:id=>elems.get(id)||null},localStorage:{getItem:k=>store.get(k)||null,setItem:(k,v)=>store.set(k,String(v))},activeArinmaKontrol:()=>[],aktifArinmaKontrol:()=>[],escapeHTML:s=>s,paraFormat:n=>String(n),tumAlanlarıKaydet(){},stokGoster(){},gorevMerkeziniGuncelle(){}});
-vm.runInContext(slice('function patokYemToplam(', 'function patokYemGirdiHTML(')+slice('function hesapla() {','// ─── DİNAMİK STOK TAKİBİ'),ctx);
+vm.runInContext(slice('function planArtisi(', 'function tahminiYem(')+slice('function patokYemToplam(', 'function patokYemGirdiHTML(')+slice('function hesapla() {','// ─── DİNAMİK STOK TAKİBİ'),ctx);
 const run=s=>vm.runInContext(s,ctx);const calc=()=>run('hesapla()');
 el('guncelEtFiyati');el('genelSonucAlani');el('kpiHbSamanHaric');
 for(let p=1;p<=2;p++){
