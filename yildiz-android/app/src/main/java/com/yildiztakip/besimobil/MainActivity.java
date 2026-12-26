@@ -199,16 +199,35 @@ public final class MainActivity extends Activity {
         }
         String info="Yüklü sürüm  "+installed+"\nYeni sürüm  "+next.version;
         if(!next.notes.isEmpty())info+="\n\n"+next.notes;
-        info+="\n\nSürüm notlarını GitHub’da inceleyebilirsiniz.";
+        info+="\n\nAPK, İndirilenler klasörüne kaydedilir. Kurulumu sen başlatırsın.";
         new android.app.AlertDialog.Builder(this)
-            .setTitle("Yeni güncelleme mevcut")
-            .setMessage(info)
+            .setTitle("Yeni güncelleme mevcut").setMessage(info)
             .setNegativeButton("Daha sonra",null)
-            .setPositiveButton("Sürümü incele",(dialog,which)->{
-                Uri page=Uri.parse("https://github.com/fyildizx/yildizbesitakip/releases/tag/v"+next.version);
-                try {startActivity(new Intent(Intent.ACTION_VIEW,page));}
-                catch(android.content.ActivityNotFoundException e){note("Tarayıcı açılamadı.");}
-            }).show();
+            .setNeutralButton("Tarayıcıdan indir",(dialog,which)->browserDownload(next))
+            .setPositiveButton("APK indir",(dialog,which)->downloadRelease(next)).show();
+    }
+
+    private void browserDownload(Release next) {
+        try { startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(next.url))); }
+        catch (RuntimeException ex) { note("Tarayıcı açılamadı. yildiztakip.com üzerinden indirebilirsin."); }
+    }
+
+    // Only the repository, tag and asset URL validated by Release.parse reach this method.
+    private void downloadRelease(Release next) {
+        if(Build.VERSION.SDK_INT<29){browserDownload(next);return;}
+        try {
+            android.app.DownloadManager manager=getSystemService(android.app.DownloadManager.class);
+            String filename="Yildiz-Ciftlik-"+next.version+"-"+System.currentTimeMillis()+".apk";
+            android.app.DownloadManager.Request request=new android.app.DownloadManager.Request(Uri.parse(next.url))
+                .setTitle("Yıldız Çiftlik "+next.version)
+                .setDescription("Android güncellemesi")
+                .setNotificationVisibility(android.app.DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
+                .setDestinationInExternalPublicDir(android.os.Environment.DIRECTORY_DOWNLOADS,filename);
+            manager.enqueue(request);
+            note("İndirme sırasına eklendi. İndirilenler klasörünü kontrol et.");
+        } catch (RuntimeException error) {
+            browserDownload(next);
+        }
     }
 
     private String readClientId() throws java.io.IOException {
