@@ -444,3 +444,29 @@
  .supply summary b{padding-inline:6px}
 }
 
+
+/* 1.2.8 */
+.unit-fields,.unit-card footer{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:10px 0}
+.unit-fields label,.unit-values span,.unit-help,.unit-card small,.unit-card p,.ship-row small,#shiftNote{display:block;min-width:0;color:#526b66;font-size:13px;line-height:1.5;overflow-wrap:anywhere}
+.unit-fields input{display:block;min-width:0;width:100%;margin-top:5px;min-height:46px;box-sizing:border-box}
+.unit-card,.dispatch{border:1px solid #cddfd8;background:white;border-radius:15px;margin:12px 0;padding:14px;overflow-wrap:anywhere}
+.unit-card header,.unit-total,.job-head{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap}
+.unit-card header span,.job-head span{background:#e7f7ee;color:#13634c;font-size:13px;padding:5px 9px;border-radius:12px}
+.unit-card p{margin:7px 0}.unit-card .unit-total{display:flex;font-size:16px;color:#124f43}
+.unit-values{display:grid;gap:6px;grid-template-columns:repeat(3,minmax(0,1fr));background:#f1f7f4;padding:10px;border-radius:10px}
+.unit-values b{display:block;color:#113f37}
+.unit-card footer{margin-bottom:0}
+.unit-card button,.revert,#todayBoard .job{border-radius:11px;font-size:14px;font-weight:650;min-height:44px;padding:10px;border:1px solid #badbd1;background:#f5fbf8;color:#115a49;cursor:pointer;white-space:normal}
+.unit-card button[data-act=delete]{background:white;border-color:#ecd5d1;color:#a33832}
+.dispatch summary{cursor:pointer;font-weight:700;color:#105844;padding:6px 0}
+.check-note,.unit-card strong{color:#844711;font-size:14px;line-height:1.5}
+.ship-row{padding:9px 0;border-top:1px solid #d8e7e1}
+.revert[hidden]{display:none!important}.revert{width:100%;margin:10px 0}
+#todayBoard .job{width:100%;text-align:left;margin-top:8px;overflow-wrap:anywhere}
+#todayBoard .job.done{background:white;color:#536861;border-color:#d6e1df;font-weight:500}
+.work-title{margin:18px 0 8px}
+#damizlikModulu label.omit{display:flex;gap:7px;align-items:center;min-height:44px;font-size:13px;cursor:pointer}
+#damizlikModulu .omit input{width:19px;height:19px;min-height:0;flex-shrink:0;margin:0;accent-color:#09614b}
+#v21Milk input:disabled{background:#e9efec}
+@media(max-width:380px){.unit-values,.unit-fields{grid-template-columns:1fr}.unit-values span{display:flex;justify-content:space-between;gap:5px;flex-wrap:wrap}}
+

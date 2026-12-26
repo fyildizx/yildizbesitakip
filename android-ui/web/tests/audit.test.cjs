@@ -278,3 +278,44 @@ test('Son tartım sonrası sürü hareketi olduğunda eski sürünün artışın
  assert.match(a.field('tartim_ozet_p1').innerHTML,/-0,1 kg\/gün/);
  a.run('v14Movement(1);tartimListele(1)');assert.match(a.field('tartim_ozet_p1').innerHTML,/Sürü veya dönem/);
 });
+
+test('1.2.8 • Bireysel maliyet, kimlik, gün ve sevkiyat kontrolü',()=>{
+ const a=start();a.calc(plan);a.set({kupe_no_1:'TR-07',tagDate_1:'2026-11-24',tagPrice_1:80000,tagFeed_1:15222,tagExtra_1:312,kupe_alisKg_1:260});
+ a.run('kupeKaydet(1)');const d=a.run("unitDetails(1,v21Read('kupeler_p1')[0])");
+ assert.equal(d.total,95534);assert.equal(d.days,30);assert.equal(a.run('dispatchData(1).missing'),28);
+ assert.match(a.run('dispatchData(1).rows[0][4]'),/Son tartım/);
+ a.set({kupe_no_1:'tr-07',tagPrice_1:100});a.run('kupeKaydet(1)');assert.equal(a.data('kupeler_p1')[0].tagPrice,80000);
+ a.run("kupeDuzenle(1,v21Read('kupeler_p1')[0].id)");a.set({tagExtra_1:0});a.run("kupeKaydet(1)");assert.equal(a.data('kupeler_p1')[0].tagExtra,0);
+});
+test('1.2.8 • Boş, sıfır ve sağım yapılmadı ayrı, eski sıfır belirsiz',()=>{
+ const a=mixed();a.set({v21MilkCow:'TR-01',v21MilkDate:'2026-12-24',v21AM:0,v21PM:''});a.run('v21MilkSave()');
+ assert.deepEqual(a.data('v21Milk')[0].shifts,{am:'done',pm:'open'});
+ a.field('skipPM').checked=true;a.run("skipMilking('PM');v21MilkSave();milkLoad();todayBoard()");
+ assert.equal(a.field('v21PM').disabled,true);assert.equal(a.val('v21AM'),'0');
+ assert.equal(a.run("needsMilking(v21Read('v21Milk')[0])"),false);assert.equal(a.run("shiftText({am:0},'am')"),'Belirsiz');
+ assert.ok(a.field('todayBoard').children.some(b=>b.textContent.includes('Akşam sağımı · 1/2')));
+});
+test('1.2.8 • Yem iadesi, kapanan gün ve sonradan değişen stok',()=>{
+ for(const mode of ['ok','day','stock']){
+ const a=start();a.calc(plan);a.run("stokDegisti('arpa',500);v132FeedEnable()");
+ a.set({v132Patok:1,v132Yem:'arpa',v132Kg:100,v132Fiyat:12});const prev=a.val('p1_birikmisYem');a.run("v132FeedSave()");
+ assert.equal(a.data('stok_arpa'),400);
+ if(mode==='day')a.run('v14CloseDay()');
+ if(mode==='stock')a.run("stokDegisti('arpa',370)");
+ a.run("undoFarm('feed')");
+ assert.equal(a.data('stok_arpa'),mode==='day'?400:mode==='stock'?370:500);
+ assert.equal(a.data('gercekYemDefteri')?.length||0,mode==='ok'?0:1);
+ if(mode==='ok')near(+a.val('p1_birikmisYem'),+prev);
+ }
+});
+test('1.2.8 • Damızlık rasyonu ve stok iadesi, bağımsız gider geri alma',()=>{
+ const a=mixed();a.set({v21Group:'Sağmal',v21FeedDate:'2026-12-24',v21Feed_arpa:45,v21FinDate:'2026-12-24',v21FinAmount:600});
+ a.run('v21Consume();v21FinSave()');assert.equal(a.data('stok_arpa'),755);assert.equal(a.data('v21Finance')[0].amount,600);
+ a.run("undoFarm('dairy')");assert.equal(a.data('stok_arpa'),800);assert.equal(a.data('v21Rations')[0].items.arpa,20);assert.equal(a.data('v21Finance').length,1);
+ a.run("undoFarm('finance')");assert.equal(a.data('v21Finance')?.length||0,0);
+});
+test('1.2.8 • Besi gideri geri alınır',()=>{
+ const a=start();a.calc({...plan,giderAciklama:'Örnek',giderKategori:'Elektrik / Su',giderTutar:1000});a.run("giderEkle()");assert.equal(a.data('giderler').length,1);
+ a.run("undoFarm('gider')");assert.equal(a.data('giderler')?.length||0,0);
+});
+
