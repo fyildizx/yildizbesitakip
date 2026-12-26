@@ -401,3 +401,46 @@
 #damizlikModulu .v21-grid .form-group label{line-height:1.3}
 #damizlikModulu .herd-hero .hills{mask-image:linear-gradient(to right,transparent,#000 17%)}
 @media(max-width:355px){#damizlikModulu .herd-tools select{font-size:13px;padding-inline:5px}}
+
+/* 1.2.7 • Plan, alış ve gerçekleşen kayıtlar */
+.supply,.sale-live,.trend-block,.life-log,.milk-next{font-variant-numeric:tabular-nums;overflow-wrap:anywhere;line-height:1.45}
+.supply{border-radius:16px;background:#fff;border:1px solid #cbded5;margin:0 0 12px;color:#153e34;box-shadow:0 2px 8px #153e3407}
+#damizlikModulu .supply summary,.supply summary{display:flex;align-items:center;padding:12px;gap:7px;list-style:none;cursor:pointer;min-height:52px;font-size:15px;font-weight:700}
+.supply summary::-webkit-details-marker{display:none}
+.supply summary:after{content:"";width:7px;height:7px;border-right:2px solid #538278;border-bottom:2px solid #538278;transform:rotate(45deg);margin:0 3px 4px 1px;flex:none}
+.supply[open] summary:after{transform:rotate(225deg);margin-top:7px}
+.supply summary b,.supply header b{font-size:12px;border-radius:20px;padding:5px 10px;margin-left:auto;color:#116647;background:#e3f6ea}
+.supply b.low{background:#fff0dd;color:#954412}
+.buy-body{padding:0 12px 12px}
+.supply .period{display:flex;gap:3px;border-radius:13px;background:#edf4f1;padding:4px}
+.period button{color:#396055;background:transparent;padding:6px 1px;min-height:44px}
+.period button[aria-pressed=true]{background:white;box-shadow:0 1px 4px #244f4020;color:#09604b}
+.order-total,.trend-block{background:linear-gradient(110deg,#103d35,#12634e);color:white;border-radius:12px;margin:10px 0;padding:13px 14px;display:grid;gap:3px;font-size:14px}
+.order-total b,.trend-block strong{font-size:22px;color:#e4ffc0;line-height:1.3}
+.trend-block strong{font-size:18px}
+.trend-block small{color:#d3efe1;font-size:12px}
+.supply article{border-bottom:1px solid #e0ebe7;padding:10px 1px 14px;margin-bottom:7px}
+.supply header,.to-buy,#damizlikModulu .milk-next{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px}
+.supply header{margin-bottom:6px;font-size:15px}
+.supply small{display:block;color:#4a695f;font-size:13px}
+.cover-meter{height:6px;background:#e8f0ed;margin:9px 0;border-radius:8px;overflow:hidden}
+.cover-meter i{height:100%;display:block;background:#2d9875;border-radius:8px}
+.to-buy{font-size:14px;color:#0b654d;font-weight:620}
+#damizlikModulu .milk-next,.sale-live button{background:#e4f5eb;color:#0d624b;padding:10px 13px;border:1px solid #bddfce;border-radius:12px;text-align:left;font-size:14px}
+.sale-live{display:grid;grid-template-columns:1fr 1fr;gap:9px;background:#edf6f2;padding:12px;border-radius:14px;font-size:13px}
+.sale-live b{display:block;font-size:17px;color:#164a3a}
+.sale-live button,.sale-live strong{grid-column:1/-1}
+.sale-live button{background:white;text-align:center}
+.check-note,.sale-live strong{padding:10px;border-radius:10px;background:#fff1d8;color:#844200;font-size:13px;margin-bottom:9px}
+.life-log{margin-bottom:12px;background:#f3f8f5;padding:12px;border-radius:11px}
+.life-log ul{padding:0;list-style:none;margin:7px 0 0}
+.life-log li{position:relative;border-left:2px solid #c1dfd1;padding:0 0 10px 14px;margin:0 0 0 5px}
+.life-log li:last-child{padding-bottom:0}
+.life-log li:before{content:"";position:absolute;width:8px;height:8px;top:6px;left:-5px;border-radius:8px;background:#178058}
+.life-log small{display:block;font-size:12px;color:#497265}
+.life-log details{max-height:320px;overflow:auto}
+@media(max-width:355px){
+ #damizlikModulu .supply summary,.supply summary{font-size:14px;padding-inline:10px}
+ .supply summary b{padding-inline:6px}
+}
+

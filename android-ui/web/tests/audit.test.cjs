@@ -207,3 +207,36 @@ test('Eski damızlık planında grup küçülünce rasyon sabit, yeniden kaydede
  a.run("v21SaveRation()");assert.doesNotMatch(a.field('feedDaily').innerHTML,/kg sabit/);
  assert.equal(a.data('v21Rations')[0].heads,1);
 });
+
+function mixed(){
+ const a=herd();
+ a.run("aktifIsletme.tur='karma';v21Write('v21Rations',[{group:'Sağmal',items:{arpa:20}},{group:'Buzağı',items:{arpa:50}}]);localStorage.setItem(APP_PREFIX+'stok_arpa','800')");
+ a.calc({...plan,p1_hb_arpa:80});return a;
+}
+test('Karma stokta 800 kg / (80 + 20) = 8 gün. Boş grup hariç, otomatik kesinti yalnız besi',()=>{
+ const a=mixed();assert.match(a.field('stokSonucAlani').innerHTML,/8 Gün/);
+ near(a.data('tuketim_arpa'),80);
+ const b=nextDay(a);near(b.data('stok_arpa'),720);
+});
+test('Alıştan önce tartım girilemez',()=>{
+ const a=start();a.calc({...plan,p1_alisTarihi:'2026-12-02',tartim_tarih_1:'2026-12-01',tartim_kg_1:200});
+ a.run('tartimKaydet(1)');assert.equal(a.data('tartim_p1'),null);near(+a.val('p1_kg'),436.4);
+});
+test('Süt satışında toplam üretim, girilen sağımdan az olamaz',()=>{
+ const a=herd();a.set({v21MilkCow:'TR-01',v21AM:15,v21PM:12});a.run('v21MilkSave()');
+ a.set({sutSatisTarih:'2026-12-24',sutSatisToplam:15,sutMandiraLt:12,sutMandiraFiyat:20});
+ a.run('sutSatisKaydet()');assert.equal(a.data('sutSatis'),null);near(a.run('v21ReportData(v21Today(),v21Today()).liters'),27);
+});
+test('Buzağı kaydında küpe büyük küçük harfle tekrar edilemez',()=>{
+ const a=herd();a.set({v21CalfTag:'tr-01',v21CalfMother:'TR-02',v21CalfDate:'2026-12-23',v21CalfWeight:38,v21CalfSex:'Dişi'});
+ a.run('v21CalfSave()');assert.equal(a.data('inekler').length,4);
+});
+test('Eski kuruya çıkarma kaydı yeni doğumu ve aktif grubu geri alamaz',()=>{
+ const a=herd();a.set({v21ReproCow:'TR-02',v21ReproDate:'2026-12-18',v21ReproType:'Doğum'});a.run('v21ReproSave()');
+ a.set({v21ReproDate:'2026-10-15',v21ReproType:'Kuruya çıkarma'});a.run('v21ReproSave()');
+ assert.equal(a.data('inekler')[1].durum,'Sağmal');
+});
+test('Sağlık gideri aynı kayıtla iki kez oluşamaz',()=>{
+ const a=herd();a.set({v21HealthCow:'TR-02',v21HealthDate:'2026-12-20',v21HealthType:'Veteriner',v21HealthCost:350});
+ a.run('v21HealthSave();v21HealthSave()');near(a.run("v21ReportData('2026-12-01',v21Today()).expense"),350);
+});

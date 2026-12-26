@@ -49,7 +49,7 @@
     <button type="button" id="btn-kayit">Yeni hesap oluştur</button>
     <button type="button" id="btn-back" hidden>Giriş ekranına dön</button>
     <button type="button" id="btn-test-giris" onclick="gelistiriciGiris()" class="btn-pill" style="display:none;margin-top:10px">Geliştirici / Test Girişi</button>
-    <button type="button" id="app-version">1.2.6 · Güncellemeleri kontrol et</button>
+    <button type="button" id="app-version">1.2.7 · Güncellemeleri kontrol et</button>
   </section>
 </div>
 
@@ -74,7 +74,7 @@
                 </button>
                 <button class="icon-btn phone" type="button" id="menuToggle" aria-expanded="false" aria-label="Yedekleme ve hesap menüsü" aria-controls="accountMenu"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button>
                 <div id="accountMenu">
-                <button id="update-check" type="button" class="icon-btn" title="Güncellemeleri kontrol et">1.2.6 · Güncelleme</button>
+                <button id="update-check" type="button" class="icon-btn" title="Güncellemeleri kontrol et">1.2.7 · Güncelleme</button>
                 <button type="button" class="icon-btn" onclick="yedekAl()" title="JSON Yedek İndir">Yedek al</button>
                 <button type="button" class="icon-btn" onclick="document.getElementById('yedekDosyaInput').click()" title="Yedek Geri Yükle">Yedek yükle</button>
                 <button type="button" class="icon-btn icon-btn-danger" onclick="cikisYap()" title="Çıkış Yap">Çıkış</button>
@@ -175,7 +175,7 @@
             </div>
 
             <!-- 2. STOK TAKİBİ (DİNAMİK YEMLERE BAĞLI) -->
-            <div id="stokSekmesi" class="sekme-icerik">
+            <div id="stokSekmesi" class="sekme-icerik"><details class="supply" id="supply-besi"><summary><span>Yem alım planı</span><b id="cover-besi">Stok takibi</b></summary><div class="buy-body"><div class="period" role="group" aria-label="Plan süresi"><button type="button" onclick="stockHorizon(7)" data-days="7">7 gün</button><button type="button" onclick="stockHorizon(14)" data-days="14">14 gün</button><button type="button" onclick="stockHorizon(30)" data-days="30">30 gün</button></div><div id="order-besi"></div><small>Aktif grupların kayıtlı planlarına göre. Torbalar yukarı yuvarlanır. Plan stoktan düşmez.</small></div></details>
                 <div class="panel-card">
                     <h3>Depodaki Mevcut Stoklar (Torba / kg)</h3>
                     <p style="font-size:12px; color:var(--text-muted); margin-top:-4px; margin-bottom:12px;">
@@ -302,7 +302,7 @@
             <div id="inekKayitSekmesi" class="sekme-icerik aktif-sekme">
                 <div id="v21Dashboard"></div>
                 <div class="herd-title"><h3>Hayvanlar</h3><button type="button" onclick="herdNew()">+ Hayvan ekle</button></div>
-                <div class="herd-tools"><input id="v21Find" type="search" placeholder="Küpe veya ırk ara" aria-label="Sürüde ara" oninput="v21Profiles()"><select id="v21Filter" aria-label="Grup" onchange="v21Profiles()"><option value="">Aktif sürü</option><option>Sağmal</option><option>Kuru</option><option>Düve</option><option>Buzağı</option><option value="out">Sürü dışı</option><option value="all">Tümü</option></select></div>
+                <div class="herd-tools"><input id="v21Find" type="search" placeholder="Küpe veya ırk ara" aria-label="Sürüde ara" oninput="v21Profiles()"><select id="v21Filter" aria-label="Grup" onchange="v21Profiles()"><option value="">Aktif sürü</option><option>Sağmal</option><option>Kuru</option><option>Düve</option><option>Buzağı</option><option value="missing">Sağım eksik</option><option value="out">Sürü dışı</option><option value="all">Tümü</option></select></div>
                 <div id="herdForm" class="panel-card" hidden>
                     <h3 id="herdHeading">Hayvan ekle</h3>
                     <div class="dortlu-grup">
@@ -323,7 +323,7 @@
                 <div id="inekListesiAlan" style="margin-top: 14px; overflow-x: auto;"></div>
             </div>
 
-            <div id="damizlikRasyonSekmesi" class="sekme-icerik"><div class="panel-card v21-panel"><h3>Günlük yem planı</h3><p class="v21-note">Grubun toplam yemini kg olarak gir. Yalnızca tüketimi kaydettiğinde stok azalır.</p><div class="v21-grid"><div class="form-group"><label for="v21Group">Grup</label><select id="v21Group"><option>Sağmal</option><option>Kuru</option><option>Düve</option><option>Buzağı</option></select></div><div class="form-group"><label for="v21FeedDate">Tüketim tarihi</label><input id="v21FeedDate" type="date" ></div></div><div id="feedDaily" class="daily-info"></div><div id="v21FeedRows"></div><button type="button" class="btn-primary" onclick="v21SaveRation()">Planı kaydet</button> <button type="button" class="btn-primary" onclick="v21Consume()">Tüketimi kaydet ve stoktan düş</button><details class="daily-details"><summary>Tüketim geçmişi</summary><div id="v21FeedHistory"></div></details></div><div class="panel-card v21-panel"><h3>Ortak stok (torba / kg)</h3><div class="v21-grid"><div class="form-group"><label for="v21StockFeed">Yem</label><select id="v21StockFeed"></select></div><div class="form-group"><label for="v21Bag">Çuval kg</label><input id="v21Bag" type="number" min="0" step="any"></div><div class="form-group"><label for="v21Unit">Birim</label><select id="v21Unit"><option>Torba</option><option>kg</option></select></div><div class="form-group"><label for="v21StockQty">Mevcut toplam stok</label><input id="v21StockQty" type="number" min="0" step="any"></div><div class="form-group"><label for="v21StockPrice">Kg fiyatı (TL)</label><input id="v21StockPrice" type="number" min="0" step="any"></div></div><button type="button" class="btn-primary" onclick="v21StockSave()">Stok ve fiyatı kaydet</button><div id="v21StockSummary"></div><p class="v21-note">Miktar mevcut toplamı değiştirir; alış kaydı değildir. Yeni yem türünü besi yem yönetiminde veya aşağıdan ekleyebilirsin.</p><div class="v21-grid"><div class="form-group"><label for="v21NewFeed">Yeni yem adı</label><input id="v21NewFeed" type="text" ></div><div class="form-group"><label for="v21NewType">Tür</label><select id="v21NewType"><option>kaba</option><option>kesif</option><option>katki</option></select></div></div><button type="button" class="btn-primary" onclick="v21NewFeedAdd()">Yeni yem ekle</button></div><details><summary>Eski sağmal rasyon hesaplayıcısı (kayıtlar korunur)</summary>
+            <div id="damizlikRasyonSekmesi" class="sekme-icerik"><details class="supply" id="supply-dam"><summary><span>Yem alım planı</span><b id="cover-dam">Stok takibi</b></summary><div class="buy-body"><div class="period" role="group" aria-label="Plan süresi"><button type="button" onclick="stockHorizon(7)" data-days="7">7 gün</button><button type="button" onclick="stockHorizon(14)" data-days="14">14 gün</button><button type="button" onclick="stockHorizon(30)" data-days="30">30 gün</button></div><div id="order-dam"></div><small>Aktif grupların kayıtlı planlarına göre. Torbalar yukarı yuvarlanır. Plan stoktan düşmez.</small></div></details><div class="panel-card v21-panel"><h3>Günlük yem planı</h3><p class="v21-note">Grubun toplam yemini kg olarak gir. Yalnızca tüketimi kaydettiğinde stok azalır.</p><div class="v21-grid"><div class="form-group"><label for="v21Group">Grup</label><select id="v21Group"><option>Sağmal</option><option>Kuru</option><option>Düve</option><option>Buzağı</option></select></div><div class="form-group"><label for="v21FeedDate">Tüketim tarihi</label><input id="v21FeedDate" type="date" ></div></div><div id="feedDaily" class="daily-info"></div><div id="v21FeedRows"></div><button type="button" class="btn-primary" onclick="v21SaveRation()">Planı kaydet</button> <button type="button" class="btn-primary" onclick="v21Consume()">Tüketimi kaydet ve stoktan düş</button><details class="daily-details"><summary>Tüketim geçmişi</summary><div id="v21FeedHistory"></div></details></div><div class="panel-card v21-panel"><h3>Ortak stok (torba / kg)</h3><div class="v21-grid"><div class="form-group"><label for="v21StockFeed">Yem</label><select id="v21StockFeed"></select></div><div class="form-group"><label for="v21Bag">Çuval kg</label><input id="v21Bag" type="number" min="0" step="any"></div><div class="form-group"><label for="v21Unit">Birim</label><select id="v21Unit"><option>Torba</option><option>kg</option></select></div><div class="form-group"><label for="v21StockQty">Mevcut toplam stok</label><input id="v21StockQty" type="number" min="0" step="any"></div><div class="form-group"><label for="v21StockPrice">Kg fiyatı (TL)</label><input id="v21StockPrice" type="number" min="0" step="any"></div></div><button type="button" class="btn-primary" onclick="v21StockSave()">Stok ve fiyatı kaydet</button><div id="v21StockSummary"></div><p class="v21-note">Miktar mevcut toplamı değiştirir; alış kaydı değildir. Yeni yem türünü besi yem yönetiminde veya aşağıdan ekleyebilirsin.</p><div class="v21-grid"><div class="form-group"><label for="v21NewFeed">Yeni yem adı</label><input id="v21NewFeed" type="text" ></div><div class="form-group"><label for="v21NewType">Tür</label><select id="v21NewType"><option>kaba</option><option>kesif</option><option>katki</option></select></div></div><button type="button" class="btn-primary" onclick="v21NewFeedAdd()">Yeni yem ekle</button></div><details><summary>Eski sağmal rasyon hesaplayıcısı (kayıtlar korunur)</summary>
                 <details class="fiyat-akordeon" open>
                     <summary>Damızlık Yem Fiyatları</summary>
                     <div class="fiyat-grid">
@@ -363,7 +363,7 @@
                         <div class="form-group"><label>Perakende Satılan (Lt)</label><input type="number" id="sutPerakendeLt"></div>
                         <div class="form-group"><label>Perakende Lt Fiyatı (TL)</label><input type="number" id="sutPerakendeFiyat"></div>
                     </div>
-                    <button type="button" onclick="sutSatisKaydet()" class="btn-blue" style="margin-top: 8px;">Satışı Kaydet</button>
+                    <div id="saleLive" class="sale-live" aria-live="polite"></div><button type="button" onclick="sutSatisKaydet()" class="btn-blue" style="margin-top: 8px;">Satışı Kaydet</button>
                 </div>
                 <div id="sutSatisOzetAlani" class="result-box" style="margin-top:14px; display:none;"></div>
                 <div id="sutSatisListesi" style="margin-top: 14px; overflow-x: auto;"></div>
